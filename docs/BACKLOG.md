@@ -38,16 +38,24 @@ test in CI does that.
   `demo` runs pass; README's "Not verified" list drops pod logs.
   *Status:* the fallback fix (d278464) made the `demo` job pass with the log assertion (CI #24), so
   the first half is met and README no longer lists pod logs as unverified. Passing runs on the fixed
-  code so far: 1 of 5 consecutive (CI #24). *Cause history:* CI #22 (441d9c9) had no log evidence
+  code so far: 4 of 5 consecutive (CI #24 to #27). *Cause history:* CI #22 (441d9c9) had no log evidence
   for `crashlog`; CI #23 (7629dfd) showed the `previous=true` read returning a 200 with only
   `unable to retrieve container logs for containerd://...`, now handled by falling back to the
   current instance. Each later push that carries the demo adds one run; tick this item when the count
   reaches five with no failures, and if any run fails, fix its cause first.
+- [ ] **2e. Verify the Loki and GitHub-deployments connectors against real services in CI.** Both have
+  only been tested against fakes, and the live Kubernetes runs found two bugs the fakes could not
+  (null fields from the API server; an unusable `previous` log read). Add a CI job that starts a real
+  Loki (single binary, pinned image), pushes a few log lines through its push API, and runs the Loki
+  connector against it; and a read-only check that lists deployments of a public repository that has
+  some and validates the real response against the connector's schemas (list calls only, no writes).
+  *Done when:* both pass in CI and the README moves them from "not verified" to verified, with the
+  limits stated (one version, one run). Fix whatever the real services show, as with the demo.
 - [x] **3. Scenario test suite.** 20 scenarios through the real connectors and engine, each with the
   expected top likely cause; the suite reports a pass rate. Add a scenario whenever a diagnosis bug is found.
-- [ ] **4. Dashboard end-to-end test in CI.** Playwright against the built dashboard, the API and
+- [x] **4. Dashboard end-to-end test in CI.** Playwright against the built dashboard, the API and
   the CI PostgreSQL: the list and a detail page render, an unreachable API shows the error page, a
-  bad id gives 404, and no horizontal overflow at phone width. *Done when:* the job passes in CI.
+  bad id gives 404, and no horizontal overflow at phone width. *Done when:* the job passes in CI. (Passed in CI #26 and #27.)
   *Status:* written (`packages/web/e2e`, `dashboard-e2e` CI job) and the six tests pass locally
   against a real PostgreSQL 16, the built API and the built dashboard. The CI job itself has not
   run yet; tick this item when it passes, and fix whatever the runner shows (for example browser

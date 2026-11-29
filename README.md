@@ -59,8 +59,8 @@ Likely causes
 - **The dashboard** was built and viewed in a real browser (light, dark and phone width) against the
   API running on real PostgreSQL, and its standalone build was run as a non-root user on a
   read-only filesystem. A Playwright test (`packages/web/e2e`, six tests: list, detail, unreachable API,
-  404s, phone-width overflow) passed locally against PostgreSQL 16, the built API and the built dashboard;
-  its `dashboard-e2e` CI job has not run yet.
+  404s, phone-width overflow) runs in the `dashboard-e2e` CI job against PostgreSQL 16, the built API and the
+  built dashboard, and has passed twice (CI #26 and #27).
 - **The Helm chart** is covered by static tests (read-only RBAC, every referenced value exists, balanced
   template blocks, secure defaults). `helm lint`, `helm template` and the image builds run in CI; they
   have not been run on a developer machine.
@@ -143,17 +143,37 @@ something silently ignored. With `KUBE_TRIAGE_RUNBOOKS` set, results also list t
 
 ## API and dashboard
 
-The API stores every investigation as an incident and records who did what in an audit log.
+The API stores every investigation as an incident and records who did what in an audit log. The CLI and the MCP
+server print their results and do not store them; only `POST /v1/investigations` creates incidents.
+
+**Try it end to end** (needs Docker for PostgreSQL, and a Prometheus URL, or Loki, or a kubeconfig, for evidence):
 
 ```bash
-docker compose up -d db                      # local PostgreSQL
-pnpm build
-node packages/api/dist/keygen.js dashboard viewer      # prints a key once, and the entry to store
+docker compose up -d db                       # local PostgreSQL on :5432
+pnpm install && pnpm build
+
+# Two keys: the dashboard only reads (viewer); you need an investigator key to create incidents.
+node packages/api/dist/keygen.js dashboard viewer
+node packages/api/dist/keygen.js oncall investigator
+# Each prints its key ONCE, plus a JSON entry. Put both entries in one array:
+export KUBE_TRIAGE_API_KEYS='[<viewer entry>,<investigator entry>]'
+
 export DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres
-export KUBE_TRIAGE_API_KEYS='[{"id":"dashboard","sha256":"<from keygen>","role":"viewer"}]'
-export PROMETHEUS_URL=http://prometheus:9090
-node packages/api/dist/server.js             # migrates on start, listens on 127.0.0.1:8080
+export PROMETHEUS_URL=http://localhost:9090          # or LOKI_URL, or have a kubeconfig
+node packages/api/dist/server.js                     # migrates on start, listens on 127.0.0.1:8080
+
+# In another terminal: create an incident with the investigator key...
+curl -s -X POST localhost:8080/v1/investigations \
+  -H "Authorization: Bearer <investigator key>" -H 'Content-Type: application/json' \
+  -d '{"namespace":"shop","service":"checkout","since":"30m"}'
+
+# ...then start the dashboard with the viewer key and open http://localhost:3000
+cd packages/web
+KUBE_TRIAGE_API_URL=http://127.0.0.1:8080 KUBE_TRIAGE_API_KEY=<viewer key> npx next dev
 ```
+
+The server stops with a clear message if there is no database or no keys. With no connector configured, creating an
+investigation returns `503 no_connectors`.
 
 | Endpoint | Role | |
 | --- | --- | --- |
@@ -265,8 +285,8 @@ pnpm --filter @kube-triage/web test:e2e   # dashboard browser test; needs DATABA
 
 ## Roadmap
 
-See [docs/BACKLOG.md](docs/BACKLOG.md). Next: confirm the dashboard browser test in CI, node, HPA and PVC evidence, an optional
-LLM summary layer that is off by default, and actions that need explicit approval and are audit-logged.
+See [docs/BACKLOG.md](docs/BACKLOG.md). Next: verify the Loki and GitHub-deployments connectors against real services in CI, node, HPA and PVC
+evidence, an optional LLM summary layer that is off by default, and actions that need explicit approval and are audit-logged.
 
 ## License
 

@@ -8,6 +8,8 @@ export default {
   output: "standalone",
   outputFileTracingRoot: path.join(import.meta.dirname, "../.."),
   poweredByHeader: false,
+  // `next dev` otherwise writes an AGENTS.md into the package, which would end up in commits.
+  agentRules: false,
   async headers() {
     return [
       {

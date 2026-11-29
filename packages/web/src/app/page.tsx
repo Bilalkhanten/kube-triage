@@ -11,7 +11,7 @@ export default async function IncidentsPage() {
     <>
       <h1 className="text-2xl font-semibold tracking-tight">Incidents</h1>
       {incidents.length === 0 ? (
-        <p className="mt-6 text-slate-600 dark:text-slate-400">No investigations yet. Run one with the CLI, the MCP server or the API and it will appear here.</p>
+        <p className="mt-6 text-slate-600 dark:text-slate-400">No incidents yet. Incidents appear here when an investigation is run through the API (<code className="font-mono text-sm">POST /v1/investigations</code>, see the README). The CLI and the MCP server print their results and do not store them.</p>
       ) : (
         <div className="mt-6 overflow-x-auto">
           <table className="w-full text-left text-sm">

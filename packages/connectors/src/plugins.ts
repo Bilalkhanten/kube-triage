@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { PluginRegistry, type ConnectorPlugin } from "@kube-triage/core";
 import { GitHubDeploysConnector } from "./github/index.js";
 import { createKubeReader, KubernetesConnector } from "./kubernetes/index.js";
@@ -8,6 +10,17 @@ function bearer(token: string | undefined): Record<string, string> {
   return token ? { authorization: `Bearer ${token}` } : {};
 }
 
+/**
+ * True when there is somewhere to connect: an explicit kubeconfig, the usual ~/.kube/config, or the
+ * pod's own service account. Without any of them the client silently falls back to http://localhost:8080
+ * and fails with a confusing error, so the connector is simply not configured instead.
+ */
+export function hasKubernetesConfig(env: NodeJS.ProcessEnv, fileExists: (path: string) => boolean = existsSync): boolean {
+  if (env["KUBE_TRIAGE_KUBECONFIG"] || env["KUBECONFIG"] || env["KUBERNETES_SERVICE_HOST"]) return true;
+  const home = env["HOME"] ?? env["USERPROFILE"];
+  return home !== undefined && fileExists(join(home, ".kube", "config"));
+}
+
 /** Credentials come from the environment only, never from command-line arguments or tool input. */
 export const kubernetesPlugin: ConnectorPlugin = {
   name: "kubernetes",
@@ -15,6 +28,7 @@ export const kubernetesPlugin: ConnectorPlugin = {
   env: ["KUBE_TRIAGE_KUBECONFIG", "KUBECONFIG", "KUBE_TRIAGE_CONTEXT", "KUBE_TRIAGE_NO_KUBERNETES", "KUBE_TRIAGE_POD_LOGS"],
   fromEnv(env) {
     if (env["KUBE_TRIAGE_NO_KUBERNETES"]) return undefined;
+    if (!hasKubernetesConfig(env)) return undefined;
     const kubeconfigPath = env["KUBE_TRIAGE_KUBECONFIG"];
     const context = env["KUBE_TRIAGE_CONTEXT"];
     // Off unless asked for: reading logs needs the extra pods/log permission and logs can be sensitive.

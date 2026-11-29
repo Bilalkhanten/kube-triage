@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { EvidenceSchema, type Connector } from "@kube-triage/core";
-import { createProgram, renderTimeline, type ProgramDeps } from "../src/index.js";
+import { SourcesUnreadableError, createProgram, renderTimeline, type ProgramDeps } from "../src/index.js";
 
 const NOW = new Date("2026-01-01T11:00:00Z");
 
@@ -106,7 +106,44 @@ describe("kube-triage investigate", () => {
 
   it("refuses to run with no data source", async () => {
     const r = run(["investigate", "-n", "shop", "--no-kubernetes"], { buildConnectors: () => [] });
-    await expect(r.parse()).rejects.toThrow(/Nothing to investigate/);
+    await expect(r.parse()).rejects.toThrow(/No data source is configured.*--kubeconfig.*--prometheus-url/s);
+  });
+
+  describe("when sources fail", () => {
+    const broken = (name: string): Connector => ({
+      name,
+      collect: async () => {
+        throw new Error(`${name} is unreachable`);
+      },
+    });
+
+    it("exits with an error, after printing the report, when EVERY source failed", async () => {
+      const r = run(["investigate", "-n", "shop"], { buildConnectors: () => [broken("kubernetes"), broken("prometheus")] });
+      await expect(r.parse()).rejects.toBeInstanceOf(SourcesUnreadableError);
+      expect(r.output()).toContain("kubernetes: kubernetes is unreachable");
+      expect(r.output()).toContain("does not mean nothing is wrong");
+      expect(r.output()).not.toContain("No evidence of a problem");
+    });
+
+    it("also fails with --json, still printing the JSON", async () => {
+      const r = run(["investigate", "-n", "shop", "--json"], { buildConnectors: () => [broken("kubernetes")] });
+      await expect(r.parse()).rejects.toMatchObject({ exitCode: 2 });
+      expect(JSON.parse(r.output()).errors).toHaveLength(1);
+    });
+
+    it("succeeds when at least one source could be read, and still lists the failed one", async () => {
+      const r = run(["investigate", "-n", "shop"], { buildConnectors: () => [fake, broken("prometheus")] });
+      await expect(r.parse()).resolves.toBeDefined();
+      expect(r.output()).toContain("prometheus: prometheus is unreachable");
+      expect(r.output()).toContain("OOMKilled");
+    });
+
+    it("succeeds quietly when sources are readable and simply have nothing to report", async () => {
+      const empty: Connector = { name: "kubernetes", collect: async () => [] };
+      const r = run(["investigate", "-n", "shop"], { buildConnectors: () => [empty] });
+      await expect(r.parse()).resolves.toBeDefined();
+      expect(r.output()).toContain("No evidence of a problem was found in this window.");
+    });
   });
 
   it("rejects namespaces that are not valid Kubernetes names", async () => {
@@ -115,18 +152,21 @@ describe("kube-triage investigate", () => {
 });
 
 describe("renderTimeline", () => {
-  it("says so when nothing was found, and lists failed sources", () => {
+  const scope = { namespace: "shop", from: "2026-01-01T10:00:00Z", to: "2026-01-01T11:00:00Z" };
+
+  it("says nothing was found only when every source could be read", () => {
+    const text = renderTimeline({ scope, generatedAt: NOW.toISOString(), entries: [], hypotheses: [], errors: [] }, { color: false });
+    expect(text).toContain("No evidence of a problem was found in this window.");
+    expect(text).not.toContain("could not be read");
+  });
+
+  it("does not claim all is well when a source could not be read, and lists the failure", () => {
     const text = renderTimeline(
-      {
-        scope: { namespace: "shop", from: "2026-01-01T10:00:00Z", to: "2026-01-01T11:00:00Z" },
-        generatedAt: NOW.toISOString(),
-        entries: [],
-        hypotheses: [],
-        errors: [{ source: "prometheus", message: "connection refused" }],
-      },
+      { scope, generatedAt: NOW.toISOString(), entries: [], hypotheses: [], errors: [{ source: "prometheus", message: "connection refused" }] },
       { color: false },
     );
-    expect(text).toContain("No evidence of a problem");
+    expect(text).not.toContain("No evidence of a problem");
+    expect(text).toContain("this does not mean nothing is wrong");
     expect(text).toContain("could not be read");
     expect(text).toContain("prometheus: connection refused");
   });

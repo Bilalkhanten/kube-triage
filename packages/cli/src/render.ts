@@ -1,4 +1,4 @@
-import { matchRunbooks, type Runbook, type Severity, type Timeline } from "@kube-triage/core";
+import { emptyTimelineMessage, matchRunbooks, type Runbook, type Severity, type Timeline } from "@kube-triage/core";
 
 export interface RenderOptions {
   color: boolean;
@@ -35,7 +35,7 @@ export function renderTimeline(timeline: Timeline, { color, runbooks = [] }: Ren
 
   const numberById = new Map<string, number>();
   lines.push(paint(color, "bold", `Timeline (${entries.length} ${entries.length === 1 ? "item" : "items"})`));
-  if (entries.length === 0) lines.push("  No evidence of a problem was found in this window.");
+  if (entries.length === 0) lines.push(`  ${emptyTimelineMessage(timeline)}`);
   entries.forEach((e, i) => {
     numberById.set(e.id, i + 1);
     const sev = SEVERITY_LABEL[e.severity];

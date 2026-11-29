@@ -59,6 +59,14 @@ function duration(value: string): string {
   }
 }
 
+/** Thrown after the report is printed when no source could be read, so scripts see a failure. */
+export class SourcesUnreadableError extends Error {
+  readonly exitCode = 2;
+  constructor() {
+    super("every data source failed, so nothing was investigated. The errors are listed in the report above.");
+  }
+}
+
 export { CommanderError };
 
 export function createProgram(deps: ProgramDeps): Command {
@@ -102,7 +110,10 @@ export function createProgram(deps: ProgramDeps): Command {
 
       const connectors = await deps.buildConnectors(options, deps.env);
       if (connectors.length === 0) {
-        throw new Error("Nothing to investigate: enable Kubernetes or pass --prometheus-url or --loki-url.");
+        throw new Error(
+          "No data source is configured. Point kube-triage at a cluster (--kubeconfig, $KUBECONFIG, or run it inside a cluster), " +
+            "or pass --prometheus-url or --loki-url. See --help.",
+        );
       }
 
       const now = deps.now();
@@ -125,6 +136,8 @@ export function createProgram(deps: ProgramDeps): Command {
       } else {
         deps.write(renderTimeline(timeline, { color: options.color, runbooks }));
       }
+      // Every source failed: the report says why, and the exit code says it did not work.
+      if (timeline.errors.length >= connectors.length) throw new SourcesUnreadableError();
     });
 
   return program;

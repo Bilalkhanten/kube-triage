@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { matchRunbooks, type Runbook } from "./runbooks.js";
-import type { Hypothesis } from "./schemas.js";
+import type { Hypothesis, Timeline } from "./schemas.js";
 
 /** A pointer from a likely cause to a runbook, small enough to ship in every response. */
 export const RunbookRefSchema = z.object({
@@ -17,4 +17,14 @@ export type RunbookRef = z.infer<typeof RunbookRefSchema>;
  */
 export function runbookRefs(hypotheses: Hypothesis[], runbooks: Runbook[]): RunbookRef[] {
   return [...matchRunbooks(hypotheses, runbooks)].flatMap(([hypothesisId, list]) => list.map((r) => ({ hypothesisId, id: r.id, title: r.title })));
+}
+
+/**
+ * What to say when the timeline has no evidence. "No evidence of a problem" is only true when every
+ * source could be read; if some could not, an empty timeline says nothing about the system.
+ */
+export function emptyTimelineMessage(timeline: Pick<Timeline, "errors">): string {
+  return timeline.errors.length === 0
+    ? "No evidence of a problem was found in this window."
+    : "No evidence was found, but some sources could not be read (see below), so this does not mean nothing is wrong.";
 }

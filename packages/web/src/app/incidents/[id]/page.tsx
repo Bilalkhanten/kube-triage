@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { emptyTimelineMessage } from "@kube-triage/core";
 import { Badge } from "../../../components/badge";
 import { getIncident } from "../../../lib/api";
 import { CONFIDENCE_CLASSES, dateTime, hypothesisCards, timelineRows, TONE_CLASSES, TONE_LABEL } from "../../../lib/view";
@@ -83,7 +84,7 @@ export default async function IncidentPage({ params }: { params: Promise<{ id: s
       <section className="mt-10" aria-labelledby="timeline">
         <h2 id="timeline" className="text-lg font-semibold">Timeline ({rows.length})</h2>
         {rows.length === 0 ? (
-          <p className="mt-2 text-slate-600 dark:text-slate-400">No evidence of a problem was found in this window.</p>
+          <p className="mt-2 text-slate-600 dark:text-slate-400">{emptyTimelineMessage(incident.timeline)}</p>
         ) : (
           <ol className="mt-4 divide-y divide-slate-100 dark:divide-slate-900">
             {rows.map((r) => (

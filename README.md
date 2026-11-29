@@ -92,6 +92,12 @@ node packages/cli/dist/bin.js investigate -n <namespace> [-s <service>] [--prome
 Options: `--since 30m|2h|1d`, `--kubeconfig`, `--context`, `--no-kubernetes`, `--runbooks <dir>`,
 `--plugin <module>`, `--json`, `--no-color`.
 
+**Exit codes.** `0`: the investigation ran (an empty report with no errors means nothing was found). `1`: it could not
+start, for example no data source is configured, or an option is invalid. `2`: it ran but **every** source failed, so
+nothing was actually investigated; the report lists why. A report with no evidence and a failed source never says "no
+evidence of a problem", because it could not look. Kubernetes is only used when there is somewhere to connect:
+`--kubeconfig`, `$KUBECONFIG`, `~/.kube/config`, or running inside a cluster.
+
 ## Configuration
 
 Connectors are plugins, configured from the environment. A connector with no configuration is skipped.

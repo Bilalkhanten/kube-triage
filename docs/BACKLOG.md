@@ -31,18 +31,13 @@ test in CI does that.
   `KUBE_TRIAGE_POD_LOGS=1`, and the assertions require pod log evidence about that app and that the
   fake secret never reaches the timeline. Static tests cover the assertions and manifests. The new
   parts have not run on a cluster yet: this run had no Docker or kind.
-- [ ] **2d. Confirm the live pod log assertion and measure demo stability.** Watch the `demo` job on
-  the push that added 2c and fix whatever a real cluster shows (for example log timing or a
-  mismatch with `previous` log reads), then re-run the job.
-  *Done when:* the log-based cause is asserted in a passing CI run and at least five consecutive
-  `demo` runs pass; README's "Not verified" list drops pod logs.
-  *Status:* the fallback fix (d278464) made the `demo` job pass with the log assertion (CI #24), so
-  the first half is met and README no longer lists pod logs as unverified. Passing runs on the fixed
-  code so far: 4 of 5 consecutive (CI #24 to #27). *Cause history:* CI #22 (441d9c9) had no log evidence
+- [x] **2d. Confirm the live pod log assertion and measure demo stability.** The log-based cause is
+  asserted in passing CI runs, and the CI workflow (including the `demo` job) passed on five
+  consecutive runs on the fixed code: #24 (d278464), #25, #26, #27 and #28 (44eeea6). README's
+  "Not verified" list no longer has pod logs. *Cause history:* CI #22 (441d9c9) had no log evidence
   for `crashlog`; CI #23 (7629dfd) showed the `previous=true` read returning a 200 with only
-  `unable to retrieve container logs for containerd://...`, now handled by falling back to the
-  current instance. Each later push that carries the demo adds one run; tick this item when the count
-  reaches five with no failures, and if any run fails, fix its cause first.
+  `unable to retrieve container logs for containerd://...`, handled by falling back to the current
+  instance. Limits: one kind version and runner type; five runs is a small sample.
 - [ ] **2e. Verify the Loki and GitHub-deployments connectors against real services in CI.** Both have
   only been tested against fakes, and the live Kubernetes runs found two bugs the fakes could not
   (null fields from the API server; an unusable `previous` log read). Add a CI job that starts a real

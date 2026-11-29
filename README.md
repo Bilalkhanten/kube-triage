@@ -75,8 +75,9 @@ Likely causes
   read with a 200 whose body was only `unable to retrieve container logs for ...`, which the connector
   treated as log text. After the connector was changed to fall back to the current instance's log, the
   `demo` job passed on CI run #24 (commit d278464) with the pod log assertion included, so pod log
-  reading, redaction of the fake credential and the fallback have each passed on a real cluster once.
-  Stability over repeated runs is still being counted (backlog 2d).
+  reading, redaction of the fake credential and the fallback have each passed on a real cluster. The
+  whole CI workflow, `demo` job included, then passed on five consecutive runs (#24 to #28, one kind
+  version, one runner type), so it is stable at that sample size, not proven flake-free.
 - **Not verified against anything live:** Loki, the GitHub API and namespaced RBAC on a real cluster.
 
 ## Quick start (CLI)

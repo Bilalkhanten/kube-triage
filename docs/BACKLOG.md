@@ -38,14 +38,18 @@ test in CI does that.
   for `crashlog`; CI #23 (7629dfd) showed the `previous=true` read returning a 200 with only
   `unable to retrieve container logs for containerd://...`, handled by falling back to the current
   instance. Limits: one kind version and runner type; five runs is a small sample.
-- [ ] **2e. Verify the Loki and GitHub-deployments connectors against real services in CI.** Both have
-  only been tested against fakes, and the live Kubernetes runs found two bugs the fakes could not
-  (null fields from the API server; an unusable `previous` log read). Add a CI job that starts a real
-  Loki (single binary, pinned image), pushes a few log lines through its push API, and runs the Loki
-  connector against it; and a read-only check that lists deployments of a public repository that has
-  some and validates the real response against the connector's schemas (list calls only, no writes).
-  *Done when:* both pass in CI and the README moves them from "not verified" to verified, with the
-  limits stated (one version, one run). Fix whatever the real services show, as with the demo.
+- [x] **2e. Live Loki and GitHub-deployments checks (written).** `live/loki-live.mjs` pushes lines to a
+  real Loki (image pinned by digest, started in CI) and reads them back through the Loki connector,
+  asserting per-pod grouping, secret redaction and service scoping. `live/github-live.mjs` lists
+  deployments of public repositories through the real GitHub API (list calls only) and validates them.
+  Both use pure assertions in `live/assert-live.mjs`, unit-tested, and run in the new `live-services`
+  CI job. Not run on real services yet: this run had no Docker daemon and no GitHub access to other
+  repositories (the Loki script was only run against a small local fake).
+- [ ] **2f. Get `live-services` green and record the result.** Push, read the CI run, and fix whatever
+  the real services show (as with the demo: expect surprises such as Loki ingestion delay, response
+  shapes, or none of the candidate repositories having deployments). *Done when:* the job passes in CI,
+  and the README moves Loki and GitHub from "not verified" to verified, with the limits stated (one
+  Loki version, a few runs, which repository was used).
 - [x] **3. Scenario test suite.** 20 scenarios through the real connectors and engine, each with the
   expected top likely cause; the suite reports a pass rate. Add a scenario whenever a diagnosis bug is found.
 - [x] **4. Dashboard end-to-end test in CI.** Playwright against the built dashboard, the API and

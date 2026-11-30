@@ -27,7 +27,8 @@
     "packages/*/test",
     "packages/*/src",
     "deploy/test",
-    "demo/test"
+    "demo/test",
+    "live/test"
   ],
   "exclude": [
     "packages/web/src/app",

@@ -1,0 +1,3 @@
+export const LOKI_LIVE: { namespace: string; pod: string; otherPod: string; secret: string; errorCount: number };
+export function checkLokiEvidence(evidence: unknown, options?: { service?: string }): string[];
+export function checkGithubEvidence(evidence: unknown, options?: { token?: string | undefined }): string[];

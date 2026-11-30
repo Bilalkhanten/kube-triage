@@ -78,6 +78,11 @@ Likely causes
   reading, redaction of the fake credential and the fallback have each passed on a real cluster. The
   whole CI workflow, `demo` job included, then passed on five consecutive runs (#24 to #28, one kind
   version, one runner type), so it is stable at that sample size, not proven flake-free.
+- **Written but not yet run:** a `live-services` CI job (`live/`) that runs the Loki connector against a
+  real, digest-pinned Loki (lines pushed through Loki's push API, then read back) and the GitHub
+  deployments connector against the real GitHub API (list calls only, public repositories). It has not
+  run yet, so Loki and GitHub are still listed as not verified. The Loki script was only exercised
+  against a small local fake, which checks the script and the grouping and redaction, not Loki.
 - **Not verified against anything live:** Loki, the GitHub API and namespaced RBAC on a real cluster.
 
 ## Quick start (CLI)
@@ -286,7 +291,7 @@ pnpm --filter @kube-triage/web test:e2e   # dashboard browser test; needs DATABA
 
 ## Roadmap
 
-See [docs/BACKLOG.md](docs/BACKLOG.md). Next: verify the Loki and GitHub-deployments connectors against real services in CI, node, HPA and PVC
+See [docs/BACKLOG.md](docs/BACKLOG.md). Next: see the first `live-services` CI run for the Loki and GitHub-deployments connectors, then node, HPA and PVC
 evidence, an optional LLM summary layer that is off by default, and actions that need explicit approval and are audit-logged.
 
 ## License

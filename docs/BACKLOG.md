@@ -45,11 +45,13 @@ test in CI does that.
   Both use pure assertions in `live/assert-live.mjs`, unit-tested, and run in the new `live-services`
   CI job. Not run on real services yet: this run had no Docker daemon and no GitHub access to other
   repositories (the Loki script was only run against a small local fake).
-- [ ] **2f. Get `live-services` green and record the result.** Push, read the CI run, and fix whatever
+- [x] **2f. Get `live-services` green and record the result.** Push, read the CI run, and fix whatever
   the real services show (as with the demo: expect surprises such as Loki ingestion delay, response
   shapes, or none of the candidate repositories having deployments). *Done when:* the job passes in CI,
   and the README moves Loki and GitHub from "not verified" to verified, with the limits stated (one
-  Loki version, a few runs, which repository was used).
+  Loki version, a few runs, which repository was used). *Result:* passed first time on CI #30
+  (3faf24d): Loki 3.4.2 checks passed and GitHub passed against `vercel/next.js`; one run only, so
+  stability is not yet measured.
 - [x] **3. Scenario test suite.** 20 scenarios through the real connectors and engine, each with the
   expected top likely cause; the suite reports a pass rate. Add a scenario whenever a diagnosis bug is found.
 - [x] **4. Dashboard end-to-end test in CI.** Playwright against the built dashboard, the API and

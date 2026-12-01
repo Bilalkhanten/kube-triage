@@ -78,12 +78,14 @@ Likely causes
   reading, redaction of the fake credential and the fallback have each passed on a real cluster. The
   whole CI workflow, `demo` job included, then passed on five consecutive runs (#24 to #28, one kind
   version, one runner type), so it is stable at that sample size, not proven flake-free.
-- **Written but not yet run:** a `live-services` CI job (`live/`) that runs the Loki connector against a
-  real, digest-pinned Loki (lines pushed through Loki's push API, then read back) and the GitHub
-  deployments connector against the real GitHub API (list calls only, public repositories). It has not
-  run yet, so Loki and GitHub are still listed as not verified. The Loki script was only exercised
-  against a small local fake, which checks the script and the grouping and redaction, not Loki.
-- **Not verified against anything live:** Loki, the GitHub API and namespaced RBAC on a real cluster.
+- **Verified against a real Loki and the real GitHub API, in CI:** the `live-services` job (`live/`)
+  pushes lines to a digest-pinned Loki 3.4.2, reads them back through the Loki connector and asserts
+  per-pod grouping, secret redaction and service scoping; it also lists deployments of a public
+  repository through the real GitHub API (list calls only) and validates them. It passed on CI run #30
+  (commit 3faf24d): the Loki check passed and the GitHub check passed against `vercel/next.js`
+  (5 deployments read). Limits: one run, one Loki version, one repository, and the GitHub check depends
+  on a public repository still having deployments (the script falls back through a short list).
+- **Not verified against anything live:** namespaced RBAC on a real cluster.
 
 ## Quick start (CLI)
 
@@ -291,7 +293,7 @@ pnpm --filter @kube-triage/web test:e2e   # dashboard browser test; needs DATABA
 
 ## Roadmap
 
-See [docs/BACKLOG.md](docs/BACKLOG.md). Next: see the first `live-services` CI run for the Loki and GitHub-deployments connectors, then node, HPA and PVC
+See [docs/BACKLOG.md](docs/BACKLOG.md). Next: ownership chain (Pod to ReplicaSet to Deployment), then node, HPA and PVC
 evidence, an optional LLM summary layer that is off by default, and actions that need explicit approval and are audit-logged.
 
 ## License

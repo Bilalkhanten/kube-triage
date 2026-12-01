@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/hero.svg" alt="kube-triage: read-only incident copilot for Kubernetes and Prometheus" width="100%">
+  <img src="assets/kube-triage.svg" alt="kube-triage: read-only incident copilot for Kubernetes and Prometheus" width="100%">
 </p>
 
 <p align="center">
@@ -179,8 +179,8 @@ flowchart LR
   API --> PG
   WEB -->|"GET /v1/incidents (viewer key)"| API
 
-  classDef ext fill:#1b1b18,stroke:#8a8672,color:#ece8d6;
-  classDef pkg fill:#2a2200,stroke:#ffb000,color:#ffe9b0;
+  classDef ext fill:#262a31,stroke:#868e9a,color:#d5d9e0;
+  classDef pkg fill:#27342b,stroke:#9bc4a8,color:#e3f0e7;
   class K8S,PROM,LOKI,GH,PG ext;
   class C,TL,COR,RULES,RB,CLI,MCP,API,WEB pkg;
 ```

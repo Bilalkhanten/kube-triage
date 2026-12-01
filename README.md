@@ -1,35 +1,215 @@
-# kube-triage
+<p align="center">
+  <img src="assets/banner.svg" alt="kube-triage: read-only incident copilot for Kubernetes and Prometheus" width="100%">
+</p>
 
-A **read-only** incident copilot for Kubernetes and Prometheus.
+<p align="center">
+  <a href="#try-it-in-60-seconds-no-cluster">Quick start</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#cli-reference">CLI</a> ·
+  <a href="#mcp-server">MCP</a> ·
+  <a href="#api-and-dashboard">API</a> ·
+  <a href="#safety-model">Safety model</a> ·
+  <a href="docs/BACKLOG.md">Backlog</a>
+</p>
+
+<p align="center">
+  [![CI](https://github.com/Bilalkhanten/kube-triage/actions/workflows/ci.yml/badge.svg)](https://github.com/Bilalkhanten/kube-triage/actions/workflows/ci.yml)
+  [![Kind demo](https://github.com/Bilalkhanten/kube-triage/actions/workflows/demo.yml/badge.svg)](https://github.com/Bilalkhanten/kube-triage/actions/workflows/demo.yml)
+  [![Live services](https://github.com/Bilalkhanten/kube-triage/actions/workflows/live.yml/badge.svg)](https://github.com/Bilalkhanten/kube-triage/actions/workflows/live.yml)
+  [![Dashboard e2e](https://github.com/Bilalkhanten/kube-triage/actions/workflows/e2e.yml/badge.svg)](https://github.com/Bilalkhanten/kube-triage/actions/workflows/e2e.yml)
+  [![Helm chart](https://github.com/Bilalkhanten/kube-triage/actions/workflows/chart.yml/badge.svg)](https://github.com/Bilalkhanten/kube-triage/actions/workflows/chart.yml)
+  [![Container images](https://github.com/Bilalkhanten/kube-triage/actions/workflows/images.yml/badge.svg)](https://github.com/Bilalkhanten/kube-triage/actions/workflows/images.yml)
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/TYPESCRIPT-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript">
+  <img src="https://img.shields.io/badge/NODE-22-339933?style=for-the-badge&logo=nodedotjs&logoColor=white" alt="Node 22">
+  <img src="https://img.shields.io/badge/KUBERNETES-READ--ONLY-326CE5?style=for-the-badge&logo=kubernetes&logoColor=white" alt="Kubernetes read-only">
+  <img src="https://img.shields.io/badge/PROMETHEUS-E6522C?style=for-the-badge&logo=prometheus&logoColor=white" alt="Prometheus">
+  <img src="https://img.shields.io/badge/POSTGRESQL-16-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL 16">
+  <img src="https://img.shields.io/badge/DOCKER-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker">
+  <img src="https://img.shields.io/badge/HELM-0F1689?style=for-the-badge&logo=helm&logoColor=white" alt="Helm">
+  <img src="https://img.shields.io/badge/GITHUB%20ACTIONS-AUTOMATED-2088FF?style=for-the-badge&logo=githubactions&logoColor=white" alt="GitHub Actions">
+  <img src="https://img.shields.io/badge/CONTRIBUTORS-1-brightgreen?style=for-the-badge" alt="Contributors 1">
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/github/last-commit/Bilalkhanten/kube-triage?style=flat-square" alt="Last commit">
+  <img src="https://img.shields.io/github/commit-activity/m/Bilalkhanten/kube-triage?style=flat-square" alt="Commit activity">
+  <img src="https://img.shields.io/github/license/Bilalkhanten/kube-triage?style=flat-square" alt="License">
+  <img src="https://img.shields.io/github/repo-size/Bilalkhanten/kube-triage?style=flat-square" alt="Repo size">
+  <img src="https://img.shields.io/github/created-at/Bilalkhanten/kube-triage?style=flat-square" alt="Created at">
+  <img src="https://img.shields.io/github/stars/Bilalkhanten/kube-triage?style=flat-square" alt="Stars">
+  <img src="https://img.shields.io/github/languages/top/Bilalkhanten/kube-triage?style=flat-square" alt="Top language">
+  <img src="https://img.shields.io/github/issues/Bilalkhanten/kube-triage?style=flat-square" alt="Open issues">
+</p>
+
+---
 
 Point it at a namespace (and optionally a service). It collects evidence from the cluster,
 Prometheus, Loki and your deployment history, orders it into a timeline, and lists likely
-causes, each one citing the evidence it is based on and pointing at a runbook. It never changes
-anything in your cluster.
+causes, each one citing the evidence it is based on and pointing at a runbook. **It never changes
+anything in your cluster.**
 
-Illustrative output:
-
+```text
+ evidence in                          timeline out                       causes out
+ -----------                          ------------                       ----------
+ kubernetes  pods, events      -->    ordered, redacted,         -->     deterministic rules,
+ prometheus  range checks              de-duplicated entries              each cites its evidence ids
+ loki        error patterns            (id, source, severity,             + a runbook to read
+ github      deployments                time, subject, tags)
 ```
-$ kube-triage investigate -n shop -s checkout --prometheus-url http://prometheus:9090 \
-    --runbooks ./runbooks --since 1h
+
+## Try it in 60 seconds (no cluster)
+
+`demo/fake-prometheus.mjs` is a small read-only Prometheus test double (GET only; anything else gets
+`405`). It serves a crash-looping, throttled, memory-starved `checkout` pod in namespace `shop`, so you can run
+the real CLI end to end without a cluster. Requires Node 22+ and pnpm.
+
+```bash
+git clone https://github.com/Bilalkhanten/kube-triage.git && cd kube-triage
+pnpm install && pnpm build
+bash demo/no-cluster.sh
+```
+
+That script starts the test double, runs the investigation and fails if the expected causes are missing; CI runs it
+on every push. The output below was captured from a real run of the built CLI (times differ per run). `kube-triage` in the
+transcripts stands for `node packages/cli/dist/bin.js`:
+
+```console
+$ PROMETHEUS_URL=http://127.0.0.1:19090 \
+  kube-triage investigate -n shop -s checkout --no-kubernetes --runbooks ./runbooks --since 30m
 
 Investigation of shop/checkout
-2026-01-01T10:00:00Z to 2026-01-01T11:00:00Z (60m, times in UTC)
+2026-12-01T13:32:16.973Z to 2026-12-01T14:02:16.973Z (30m, times in UTC)
 
-Timeline (3 items)
-  [1] 10:15:00  INFO  github-deploys Deployed main (c0ffee1) to production by bilal: success
-  [2] 10:20:00  CRIT  kubernetes Container app in checkout-abc was OOMKilled (exit code 137)
-  [3] 10:20:00  WARN  prometheus Container restarts in the last 10m: checkout-abc crossed > 0 (peak 4)
+Timeline (4 items)
+  [1] 13:47:17  WARN  prometheus Memory use as a fraction of its limit: checkout-7d9c6b-x2k4q crossed > 0.9 (peak 0.97)
+  [2] 13:49:17  WARN  prometheus Container restarts in the last 10m: checkout-7d9c6b-x2k4q crossed > 0 (peak 5)
+  [3] 13:50:17  CRIT  prometheus Alert CheckoutRestarting is firing: checkout is restarting repeatedly
+  [4] 13:50:17  WARN  prometheus CPU throttling ratio: checkout-7d9c6b-x2k4q crossed > 0.25 (peak 0.62)
 
 Likely causes
-  1. [high] Problems began shortly after a deployment
-     The first problem appeared 5 minutes after the change. This is correlation, not proof.
-     evidence: [1] [2]
-     runbook: Problems began shortly after a change (recent-change.md)
-  2. [medium] Container is running out of memory
-     evidence: [2]
+  1. [low] Container is running out of memory
+     A container was OOM-killed or is close to its memory limit.
+     evidence: [1]
+     - Compare memory working set with the container's memory limit over the window.
+     - Check whether memory use grew after a recent deploy or traffic increase.
      runbook: Container is running out of memory (oom-killed.md)
+  2. [low] Container is crash looping
+     evidence: [2]
+     runbook: Container is crash looping (crash-loop.md)
+  3. [low] CPU is being throttled
+     evidence: [4]
+     runbook: CPU is being throttled (cpu-throttling.md)
 ```
+
+Confidence is `low` here because only one source (Prometheus) saw the problem; it rises when independent sources
+agree, for example a Kubernetes `OOMKilled` event next to the memory metric. With a deployment in the data, the
+engine also reports that the problem followed a change, and says plainly that this is correlation, not proof.
+
+### Failure modes behave like a tool you can script
+
+```console
+$ kube-triage investigate -n quiet --no-kubernetes            # nothing wrong
+Timeline (0 items)
+  No evidence of a problem was found in this window.
+$ echo $?
+0
+
+$ PROMETHEUS_URL=http://127.0.0.1:1 kube-triage investigate -n shop --no-kubernetes   # the only source is down
+Timeline (0 items)
+  No evidence was found, but some sources could not be read (see below), so this does not mean nothing is wrong.
+Some sources could not be read, so this picture is incomplete:
+  prometheus: fetch failed
+error: every data source failed, so nothing was investigated. The errors are listed in the report above.
+$ echo $?
+2
+
+$ kube-triage investigate -n 'Bad_NS;drop' --no-kubernetes    # input is validated before any connector runs
+error: [{ "code": "invalid_format", "path": ["namespace"], "message": "must be a DNS-1123 label" }]
+$ echo $?
+1
+```
+
+### Machine-readable output
+
+```console
+$ kube-triage investigate -n shop -s checkout --no-kubernetes --json | jq '.entries[0] | {id, source, severity, tags}'
+{
+  "id": "prometheus:memory-near-limit:checkout-7d9c6b-x2k4q",
+  "source": "prometheus",
+  "severity": "warning",
+  "tags": ["memory-pressure"]
+}
+```
+
+## Architecture
+
+```text
+                       read-only                                   read-only
+   +------------+   GET/list/log only    +---------------------+   GET only    +-------------+
+   | Kubernetes |<-----------------------|                     |-------------->| Prometheus  |
+   | API server |                        |   @kube-triage/     |               +-------------+
+   +------------+                        |   connectors        |   GET only    +-------------+
+                                         |  (plugins, each     |-------------->| Loki        |
+   +------------+   GET deployments      |   redacts secrets   |               +-------------+
+   | GitHub API |<-----------------------|   at the boundary)  |
+   +------------+                        +----------+----------+
+                                                    | Evidence[]
+                                                    v
+                                         +---------------------+
+                                         |  @kube-triage/core  |
+                                         |  timeline  (redacts |
+                                         |  again, dedupes)    |
+                                         |  rules --> causes   |
+                                         |  correlation        |
+                                         |  runbook matching   |
+                                         +----+------+------+--+
+                                              |      |      |
+                          +-------------------+      |      +--------------------+
+                          v                          v                           v
+                 +----------------+        +-----------------+          +-------------------+
+                 | cli            |        | mcp-server      |          | api  (Fastify)    |
+                 | investigate    |        | stdio, per-tool |          | PostgreSQL        |
+                 | exit 0 / 1 / 2 |        | permissions     |          | audit log (chain) |
+                 +----------------+        +-----------------+          +---------+---------+
+                                                                                  |
+                                                                        +---------v---------+
+                                                                        | web (Next.js)     |
+                                                                        | read-only viewer  |
+                                                                        +-------------------+
+```
+
+### Repository layout
+
+```text
+kube-triage/
+├── packages/
+│   ├── core/          evidence, timeline, hypothesis rules, correlation, redaction, plugins, runbooks
+│   ├── connectors/    kubernetes · prometheus · loki · github-deploys (+ scenario suite, 20 cases)
+│   ├── cli/           `kube-triage investigate`
+│   ├── mcp-server/    MCP over stdio, one read-only tool by default
+│   ├── api/           Fastify 5 + Drizzle + PostgreSQL, hash-chained audit log, API-key auth
+│   └── web/           Next.js 16 dashboard (+ Playwright e2e)
+├── runbooks/          11 Markdown runbooks, one or more per likely cause
+├── demo/              kind cluster + broken apps, fake-prometheus.mjs, no-cluster.sh
+├── live/              real Loki and real GitHub API checks
+├── deploy/            Dockerfiles + Helm chart (read-only RBAC, no Secrets created)
+├── docs/              BACKLOG.md, COMMIT_IDENTITY.md
+└── .github/workflows/ ci · demo · live · e2e · chart · images
+```
+
+### Workflows
+
+| Workflow | What it proves | Runs against |
+| --- | --- | --- |
+| `ci.yml` | install, build, typecheck, tests, web build, CLI and MCP smoke, no-cluster quickstart | PostgreSQL 16 service |
+| `demo.yml` | the CLI finds three broken apps and a failing log line on a live cluster | kind, Prometheus, kube-state-metrics |
+| `live.yml` | Loki and GitHub connectors against the real services | Loki 3.4.2 (digest-pinned), GitHub API |
+| `e2e.yml` | dashboard in a real browser | PostgreSQL 16, built API and dashboard |
+| `chart.yml` | `helm lint` and `helm template` | the Helm chart |
+| `images.yml` | both container images build and run | Docker |
 
 ## Status
 
@@ -87,24 +267,38 @@ Likely causes
   on a public repository still having deployments (the script falls back through a short list).
 - **Not verified against anything live:** namespaced RBAC on a real cluster.
 
-## Quick start (CLI)
+## CLI reference
 
-Requires Node 22+ and pnpm.
+```text
+kube-triage investigate -n <namespace> [-s <service>] [options]
 
-```bash
-pnpm install
-pnpm build
-node packages/cli/dist/bin.js investigate -n <namespace> [-s <service>] [--prometheus-url <url>] [--loki-url <url>]
+  -n, --namespace <ns>       Kubernetes namespace to investigate (validated as a DNS-1123 label)
+  -s, --service <name>       limit to one service (pod name prefix or app label)
+      --since <dur>          how far back to look: 30m (default) | 2h | 1d
+      --prometheus-url <u>   Prometheus base URL (or PROMETHEUS_URL)
+      --loki-url <u>         Loki base URL (or LOKI_URL)
+      --kubeconfig <path>    kubeconfig (or KUBECONFIG); --context <name> picks a context
+      --no-kubernetes        skip the Kubernetes connector
+      --runbooks <dir>       attach matching runbooks to each cause
+      --plugin <module>      load a connector plugin module (repeatable; runs with this process's privileges)
+      --json                 machine-readable timeline
+      --no-color
 ```
 
-Options: `--since 30m|2h|1d`, `--kubeconfig`, `--context`, `--no-kubernetes`, `--runbooks <dir>`,
-`--plugin <module>`, `--json`, `--no-color`.
+| Exit | Meaning |
+| --- | --- |
+| `0` | the investigation ran (an empty report with no errors means nothing was found) |
+| `1` | it could not start: no data source configured, or an option is invalid |
+| `2` | it ran but **every** source failed, so nothing was actually investigated; the report lists why |
 
-**Exit codes.** `0`: the investigation ran (an empty report with no errors means nothing was found). `1`: it could not
-start, for example no data source is configured, or an option is invalid. `2`: it ran but **every** source failed, so
-nothing was actually investigated; the report lists why. A report with no evidence and a failed source never says "no
-evidence of a problem", because it could not look. Kubernetes is only used when there is somewhere to connect:
-`--kubeconfig`, `$KUBECONFIG`, `~/.kube/config`, or running inside a cluster.
+A report with no evidence and a failed source never says "no evidence of a problem", because it could not look.
+Kubernetes is only used when there is somewhere to connect: `--kubeconfig`, `$KUBECONFIG`, `~/.kube/config`, or
+running inside a cluster.
+
+```bash
+pnpm install && pnpm build
+node packages/cli/dist/bin.js investigate -n <namespace> [-s <service>] [--prometheus-url <url>] [--loki-url <url>]
+```
 
 ## Configuration
 

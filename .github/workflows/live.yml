@@ -1,0 +1,45 @@
+name: Live services
+
+on:
+  push:
+    branches: [main, "claude/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  live-services:
+    # Runs the Loki and GitHub-deployments connectors against real services: a pinned Loki started
+    # here, and the real GitHub API (list calls only) for a public repository.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      deployments: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Start Loki
+        run: docker run -d --name loki -p 3100:3100 grafana/loki:3.4.2@sha256:58a6c186ce78ba04d58bfe2a927eff296ba733a430df09645d56cdc158f3ba08
+      - name: Loki connector against real Loki
+        run: node live/loki-live.mjs
+      - name: GitHub deployments connector against the real API
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node live/github-live.mjs
+      - name: Loki logs on failure
+        if: failure()
+        run: docker logs loki | tail -50

@@ -55,7 +55,7 @@ describe("checkGithubEvidence", () => {
 
 describe("live-services CI job", () => {
   const root = join(fileURLToPath(new URL("..", import.meta.url)), "..");
-  const ci = readFileSync(join(root, ".github/workflows/ci.yml"), "utf8");
+  const ci = readFileSync(join(root, ".github/workflows/live.yml"), "utf8");
   const job = (parse(ci) as any).jobs["live-services"];
 
   it("exists, pins the Loki image by digest, and grants no extra permissions", () => {

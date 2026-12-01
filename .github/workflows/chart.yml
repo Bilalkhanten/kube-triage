@@ -1,0 +1,48 @@
+name: Helm chart
+
+on:
+  push:
+    branches: [main, "claude/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chart-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  chart:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v3.17.3
+      - name: Lint
+        run: helm lint deploy/helm/kube-triage -f deploy/helm/kube-triage/ci/lint-values.yaml
+      - name: Render with the CI values
+        run: helm template kt deploy/helm/kube-triage -f deploy/helm/kube-triage/ci/lint-values.yaml > /dev/null
+      - name: Namespaced RBAC renders one Role per namespace and no ClusterRole
+        run: |
+          out=$(helm template kt deploy/helm/kube-triage -f deploy/helm/kube-triage/ci/lint-values.yaml --set 'rbac.namespaces={shop,payments}')
+          test "$(echo "$out" | grep -c '^kind: Role$')" = "2"
+          if echo "$out" | grep -q 'kind: ClusterRole'; then echo "unexpected ClusterRole"; exit 1; fi
+      - name: Pod logs permission appears only when switched on
+        run: |
+          base="helm template kt deploy/helm/kube-triage -f deploy/helm/kube-triage/ci/lint-values.yaml"
+          if $base | grep -q 'pods/log'; then echo "pods/log granted by default"; exit 1; fi
+          $base --set rbac.podLogs=true | grep -q 'pods/log'
+          $base --set rbac.podLogs=true | grep -q 'KUBE_TRIAGE_POD_LOGS'
+      - name: Refuses to render without the required secrets
+        run: |
+          if helm template kt deploy/helm/kube-triage > /dev/null 2>&1; then
+            echo "chart rendered without required secret names"; exit 1
+          fi
+
+  # First verification against a real Kubernetes and Prometheus: a kind cluster with deliberately
+  # broken apps, investigated by the built CLI. Needs Docker Hub and registry.k8s.io to be reachable.

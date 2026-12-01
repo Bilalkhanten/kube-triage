@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="420" viewBox="0 0 1280 420" role="img" aria-labelledby="t d">
+  <title id="t">kube-triage</title>
+  <desc id="d">kube-triage: a read-only incident copilot for Kubernetes and Prometheus. A terminal shows an investigation timeline and likely causes.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0a1322"/>
+      <stop offset="0.55" stop-color="#0f2742"/>
+      <stop offset="1" stop-color="#14395c"/>
+    </linearGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="#5f87b5" stroke-opacity="0.12" stroke-width="1"/>
+    </pattern>
+    <clipPath id="card"><rect width="1280" height="420" rx="26"/></clipPath>
+  </defs>
+
+  <g clip-path="url(#card)">
+    <rect width="1280" height="420" fill="url(#bg)"/>
+    <rect width="1280" height="420" fill="url(#grid)"/>
+    <circle cx="1210" cy="400" r="190" fill="#2f7fb8" fill-opacity="0.12"/>
+    <circle cx="90" cy="420" r="120" fill="#2f7fb8" fill-opacity="0.10"/>
+  </g>
+
+  <!-- title block -->
+  <rect x="52" y="76" width="6" height="64" rx="3" fill="#3ccf9a"/>
+  <text x="80" y="134" font-family="'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="78" font-weight="700" fill="#ffffff">kube-triage</text>
+  <text x="82" y="188" font-family="'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="22" fill="#b9cbe0">Read-only incident copilot for Kubernetes and Prometheus.</text>
+  <text x="82" y="224" font-family="'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="19" fill="#8fa8c4">Evidence in. Timeline out. Every cause cites its evidence.</text>
+
+  <!-- chips -->
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="19" fill="#d6e4f2">
+    <rect x="80" y="278" width="118" height="42" rx="21" fill="#ffffff" fill-opacity="0.10"/><text x="139" y="305" text-anchor="middle">collect</text>
+    <rect x="212" y="278" width="138" height="42" rx="21" fill="#ffffff" fill-opacity="0.10"/><text x="281" y="305" text-anchor="middle">correlate</text>
+    <rect x="364" y="278" width="118" height="42" rx="21" fill="#ffffff" fill-opacity="0.10"/><text x="423" y="305" text-anchor="middle">explain</text>
+    <rect x="496" y="278" width="98" height="42" rx="21" fill="#ffffff" fill-opacity="0.10"/><text x="545" y="305" text-anchor="middle">audit</text>
+    <rect x="608" y="278" width="128" height="42" rx="21" fill="#3ccf9a" fill-opacity="0.22" stroke="#3ccf9a" stroke-opacity="0.55"/><text x="672" y="305" text-anchor="middle" fill="#9df0cf">read-only</text>
+  </g>
+
+  <!-- terminal window -->
+  <g>
+    <rect x="776" y="52" width="450" height="316" rx="14" fill="#070c16" stroke="#2b4160" stroke-width="1.5"/>
+    <path d="M776 66a14 14 0 0 1 14-14h422a14 14 0 0 1 14 14v26H776z" fill="#111b2d"/>
+    <circle cx="800" cy="72" r="6" fill="#ff5f57"/><circle cx="822" cy="72" r="6" fill="#febc2e"/><circle cx="844" cy="72" r="6" fill="#28c840"/>
+    <text x="1001" y="77" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#7f93ad">kube-triage: zsh</text>
+    <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.5" fill="#cfe0f2">
+      <text x="796" y="122"><tspan fill="#3ccf9a">$</tspan> kube-triage investigate -n shop</text>
+      <text x="796" y="148" fill="#8fa8c4">Timeline (4 items)</text>
+      <text y="172"><tspan x="796">[1]</tspan><tspan x="834">13:47</tspan><tspan x="888" fill="#f5b942">WARN</tspan><tspan x="934">prometheus</tspan><tspan x="1022">memory 97% of limit</tspan></text>
+      <text y="194"><tspan x="796">[2]</tspan><tspan x="834">13:49</tspan><tspan x="888" fill="#f5b942">WARN</tspan><tspan x="934">prometheus</tspan><tspan x="1022">restarts, peak 5</tspan></text>
+      <text y="216"><tspan x="796">[3]</tspan><tspan x="834">13:50</tspan><tspan x="888" fill="#ff6b6b">CRIT</tspan><tspan x="934">prometheus</tspan><tspan x="1022">alert firing</tspan></text>
+      <text x="796" y="248" fill="#8fa8c4">Likely causes</text>
+      <text x="796" y="272">1. <tspan fill="#8fa8c4">[low]</tspan> Container is running out of memory</text>
+      <text x="796" y="294">2. <tspan fill="#8fa8c4">[low]</tspan> Container is crash looping</text>
+      <text x="820" y="316" fill="#8fa8c4">evidence: [2]  runbook: crash-loop.md</text>
+      <text x="796" y="346"><tspan fill="#3ccf9a">$</tspan> <tspan fill="#3ccf9a">▌</tspan></text>
+    </g>
+  </g>
+</svg>

@@ -111,11 +111,11 @@ describe("demo manifests", () => {
     expect(script).toContain("listPods");
     expect(script).toContain("readPodLog");
     expect(script).not.toMatch(/\.(create|patch|delete|replace)\w*\(/);
-    const ci = readFileSync(join(root, ".github/workflows/ci.yml"), "utf8");
+    const ci = readFileSync(join(root, ".github/workflows/demo.yml"), "utf8");
     expect(ci).toMatch(/if: failure\(\)[\s\S]*node demo\/debug-pod-logs\.mjs/);
   });
 
   it("CI runs the demo", () => {
-    expect(readFileSync(join(root, ".github/workflows/ci.yml"), "utf8")).toContain("demo/run.sh");
+    expect(readFileSync(join(root, ".github/workflows/demo.yml"), "utf8")).toContain("demo/run.sh");
   });
 });

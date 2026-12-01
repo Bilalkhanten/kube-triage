@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>kube-triage architecture</title>
+<style>
+  :root { --bg:#0c0d0e; --panel:#141516; --line:#3a3a33; --am:#ffb000; --tx:#ece8d6; --dim:#8a8672; --ok:#7ee787; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--tx); font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace; }
+  header { padding:16px 20px; border-bottom:1px solid var(--line); display:flex; gap:16px; flex-wrap:wrap; align-items:baseline; }
+  h1 { margin:0; font-size:18px; color:var(--am); }
+  header span { color:var(--dim); }
+  main { display:grid; grid-template-columns: minmax(0,1fr) 340px; gap:0; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  #stage { padding:12px; overflow:auto; }
+  svg { width:100%; height:auto; min-width:760px; display:block; }
+  .zone { fill:none; stroke:var(--line); stroke-dasharray:4 4; }
+  .zone-label { fill:var(--dim); font-size:12px; }
+  .node rect { fill:var(--panel); stroke:var(--am); stroke-width:1.3; }
+  .node.store rect { stroke-dasharray:none; stroke:#6a6a5a; }
+  .node.ext rect { stroke:#6a6a5a; }
+  .node text.t { fill:var(--am); font-size:14px; font-weight:700; }
+  .node text.s { fill:var(--dim); font-size:12px; }
+  .node { cursor:pointer; outline:none; }
+  .node:hover rect, .node:focus rect { fill:#1d1c14; stroke-width:2.2; }
+  .node.sel rect { fill:var(--am); }
+  .node.sel text.t { fill:#0c0d0e; }
+  .node.sel text.s { fill:#3b3300; }
+  .edge { fill:none; stroke:#6a6a5a; stroke-width:1.4; }
+  .edge.on { stroke:var(--am); stroke-width:2.4; }
+  .edge.flow { stroke-dasharray:6 6; animation: dash 1.2s linear infinite; }
+  @keyframes dash { to { stroke-dashoffset:-12; } }
+  @media (prefers-reduced-motion: reduce) { .edge.flow { animation:none; } }
+  marker path { fill:#6a6a5a; }
+  aside { border-left:1px solid var(--line); padding:16px 18px; background:var(--panel); min-height:320px; }
+  @media (max-width: 900px) { aside { border-left:0; border-top:1px solid var(--line); } }
+  aside h2 { margin:0 0 2px; font-size:16px; color:var(--am); }
+  aside .pkg { color:var(--dim); margin-bottom:10px; }
+  aside h3 { margin:14px 0 4px; font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--dim); }
+  aside ul { margin:0; padding-left:18px; }
+  aside li { margin:2px 0; }
+  .badge { display:inline-block; padding:0 8px; border:1px solid var(--ok); color:var(--ok); border-radius:3px; font-size:12px; margin-right:6px; }
+  .hint { color:var(--dim); }
+  .legend { padding:0 20px 16px; color:var(--dim); font-size:12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>kube-triage / architecture</h1>
+  <span>click or focus a node (Tab, Enter) for what it does, what it may touch and what verifies it</span>
+</header>
+<main>
+  <div id="stage"><svg id="svg" viewBox="0 0 1200 520" role="group" aria-label="kube-triage architecture diagram">
+    <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z"/></marker></defs>
+  </svg></div>
+  <aside id="panel" aria-live="polite"></aside>
+</main>
+<p class="legend">Solid boxes are processes or packages, grey-bordered ones are external systems or storage. Moving dashed lines show the direction evidence flows. The connectors only read from the four sources; the only thing this system writes is the API's own database (incidents and the audit log).</p>
+<script>
+const NODES = {
+  k8s:   {x:20,  y:40,  w:190,h:70, ext:1, t:"Kubernetes API", s:"pods, events, pod logs",
+    pkg:"external system",
+    does:["Source of pod status, events and (opt-in) recent pod logs."],
+    touch:["get, list, watch on pods, events, deployments, replica sets","get on pods/log only with KUBE_TRIAGE_POD_LOGS=1 / rbac.podLogs=true","never Secrets"],
+    proof:["demo job: kind cluster with three broken apps plus a log app, asserted by the CLI"]},
+  prom:  {x:20,  y:140, w:190,h:70, ext:1, t:"Prometheus", s:"range checks, alerts",
+    pkg:"external system",
+    does:["Range queries (restarts, CPU throttling, memory fraction) and firing alerts."],
+    touch:["HTTP GET to allowlisted endpoints only"],
+    proof:["demo job against a real Prometheus; fake-prometheus.mjs for the no-cluster quickstart"]},
+  loki:  {x:20,  y:240, w:190,h:70, ext:1, t:"Loki", s:"error log patterns",
+    pkg:"external system",
+    does:["LogQL range queries; error lines grouped per pod and message shape."],
+    touch:["HTTP GET only"],
+    proof:["live-services job: digest-pinned Loki 3.4.2, one run so far"]},
+  gh:    {x:20,  y:340, w:190,h:70, ext:1, t:"GitHub API", s:"deployments",
+    pkg:"external system",
+    does:["Lists deployments so a recent change can be correlated."],
+    touch:["list calls only; token from GITHUB_TOKEN in the environment"],
+    proof:["live-services job: read 5 deployments of a public repository, one run"]},
+  conn:  {x:270, y:190, w:200,h:100, t:"connectors", s:"plugins, GET-only clients",
+    pkg:"@kube-triage/connectors",
+    does:["Turns each source into Evidence. Connectors are plugins configured from the environment; one with no configuration is skipped.",
+          "A failing source becomes a reported error, not a failed run."],
+    touch:["Kubernetes goes through a KubeReader interface with list and log methods only","HTTP clients refuse anything but GET","secrets redacted here, at the boundary"],
+    proof:["one shared contract test every connector must pass","20-scenario suite through the real connectors and engine"]},
+  tl:    {x:530, y:40,  w:200,h:70, t:"timeline", s:"order, dedupe, redact",
+    pkg:"@kube-triage/core",
+    does:["Orders evidence by time and severity, removes duplicates, redacts again."],
+    touch:["scope (namespace, service) validated as DNS-1123, which also keeps it safe in PromQL and LogQL"],
+    proof:["redaction and timeline unit tests, including the Authorization: Bearer regression"]},
+  corr:  {x:530, y:140, w:200,h:70, t:"correlation", s:"change precedes problem",
+    pkg:"@kube-triage/core",
+    does:["Tags rollouts and deployments and only suspects a change that precedes the first problem."],
+    touch:["says plainly that this is correlation, not proof"],
+    proof:["scenarios: deploy before, deploy after, deploy long before the failures"]},
+  rules: {x:530, y:240, w:200,h:70, t:"hypothesis rules", s:"deterministic, cited",
+    pkg:"@kube-triage/core",
+    does:["Deterministic rules produce likely causes. Each cause lists the evidence ids it rests on.",
+          "Confidence rises when independent sources agree; Loki and pod logs count as one origin."],
+    touch:["no model involved; the optional LLM layer is a backlog item, off by default"],
+    proof:["scenario suite checks top cause and that every cited id exists; mutation-checked"]},
+  rb:    {x:530, y:340, w:200,h:70, t:"runbooks", s:"11 Markdown files",
+    pkg:"runbooks/ + @kube-triage/core",
+    does:["Matches each cause to a runbook with read-only kubectl guidance."],
+    touch:["runbooks are never executed"],
+    proof:["a test requires every producible cause to have a runbook"]},
+  cli:   {x:800, y:40,  w:170,h:70, t:"cli", s:"exit 0 / 1 / 2",
+    pkg:"@kube-triage/cli",
+    does:["kube-triage investigate; text or --json."],
+    touch:["exit 2 only when every source failed, so it never claims 'no problem' when it could not look"],
+    proof:["CLI tests; smoke run in CI; no-cluster quickstart in CI"]},
+  mcp:   {x:800, y:140, w:170,h:70, t:"mcp-server", s:"stdio, per-tool perms",
+    pkg:"@kube-triage/mcp-server",
+    does:["MCP over stdio. Only investigate is on by default; evidence_<source>, list_runbooks, get_runbook are opt-in."],
+    touch:["a disabled tool is not registered, so neither listed nor callable","config only from the environment, never tool arguments"],
+    proof:["in-memory MCP client tests; tools/list smoke test of the built binary in CI"]},
+  api:   {x:800, y:240, w:170,h:70, t:"api", s:"auth, limits, audit",
+    pkg:"@kube-triage/api",
+    does:["Stores each investigation as an incident; viewer / investigator / admin API keys; per-key rate limits; concurrency cap; retention."],
+    touch:["only SHA-256 hashes of keys stored","every denied request is audited"],
+    proof:["tested against a real PostgreSQL 16 in CI: migrations, triggers, concurrency, tamper detection"]},
+  pg:    {x:1010,y:240, w:170,h:70, ext:1, t:"PostgreSQL 16", s:"incidents, audit log",
+    pkg:"storage",
+    does:["Incidents and an append-only audit log."],
+    touch:["the database refuses UPDATE, DELETE and TRUNCATE on the audit log","each row's hash covers the previous row; /v1/audit/head lets you anchor the newest hash outside the database"],
+    proof:["audit tests against real PostgreSQL, including tamper detection"]},
+  web:   {x:1010,y:340, w:170,h:70, t:"web", s:"Next.js 16, read-only",
+    pkg:"@kube-triage/web",
+    does:["Incident list, likely causes and timeline."],
+    touch:["reads the API with a viewer key held on the server","no login of its own and no actions: put it behind an authenticating proxy"],
+    proof:["dashboard-e2e job: Playwright in a real browser against the built API and PostgreSQL"]},
+};
+const EDGES = [
+  ["k8s","conn",[[210,75],[240,75],[240,240],[270,240]]],
+  ["prom","conn",[[210,175],[240,175],[240,240],[270,240]]],
+  ["loki","conn",[[210,275],[240,275],[240,240],[270,240]]],
+  ["gh","conn",[[210,375],[240,375],[240,240],[270,240]]],
+  ["conn","tl",[[470,240],[500,240],[500,75],[530,75]]],
+  ["tl","corr",[[630,110],[630,140]]],
+  ["corr","rules",[[630,210],[630,240]]],
+  ["rules","rb",[[630,310],[630,340]]],
+  ["rb","cli",[[730,375],[765,375],[765,75],[800,75]]],
+  ["rb","mcp",[[765,175],[800,175]]],
+  ["rb","api",[[765,275],[800,275]]],
+  ["api","pg",[[970,275],[1010,275]]],
+  ["web","api",[[1095,340],[1095,325],[885,325],[885,310]]],
+];
+const NS="http://www.w3.org/2000/svg", svg=document.getElementById("svg");
+const el=(n,a={},p=svg)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);p.appendChild(e);return e};
+// zones
+[["sources  (read-only)",10,20,210,400],["connectors",260,170,220,140],["core",520,20,220,410],["interfaces",790,20,190,310],["storage + ui",1000,220,190,210]]
+ .forEach(([l,x,y,w,h])=>{el("rect",{class:"zone",x,y,width:w,height:h,rx:6});el("text",{class:"zone-label",x:x+8,y:y+h+16}).textContent=l});
+const edgeEls=[];
+EDGES.forEach(([a,b,pts])=>{const e=el("path",{class:"edge"+(b==="pg"||a==="web"?"":" flow"),d:"M"+pts.map(p=>p.join(" ")).join(" L"),"marker-end":"url(#ar)"});edgeEls.push({a,b,e})});
+const nodeEls={};
+for(const id in NODES){const n=NODES[id];
+  const g=el("g",{class:"node"+(n.ext?" ext":""),tabindex:0,role:"button","aria-label":n.t+": "+n.s});
+  el("rect",{x:n.x,y:n.y,width:n.w,height:n.h,rx:4},g);
+  el("text",{class:"t",x:n.x+12,y:n.y+28},g).textContent=n.t;
+  el("text",{class:"s",x:n.x+12,y:n.y+50},g).textContent=n.s;
+  g.addEventListener("click",()=>select(id));
+  g.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();select(id)}});
+  g.addEventListener("mouseenter",()=>hl(id));g.addEventListener("mouseleave",()=>hl(current));
+  nodeEls[id]=g}
+let current=null;
+function hl(id){edgeEls.forEach(({a,b,e})=>e.classList.toggle("on",id!=null&&(a===id||b===id)))}
+const li=a=>a.map(x=>"<li>"+x.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]))+"</li>").join("");
+function select(id){current=id;Object.values(nodeEls).forEach(g=>g.classList.remove("sel"));
+  const n=NODES[id];nodeEls[id].classList.add("sel");hl(id);
+  document.getElementById("panel").innerHTML=
+   `<h2>${n.t}</h2><div class="pkg">${n.pkg}</div><h3>What it does</h3><ul>${li(n.does)}</ul><h3>What it may touch</h3><ul>${li(n.touch)}</ul><h3>What verifies it</h3><ul>${li(n.proof)}</ul>`}
+document.getElementById("panel").innerHTML='<h2>Pick a node</h2><p class="hint">Hover to highlight its connections. Click, or Tab to it and press Enter, for what it does, what it is allowed to touch and which test or CI job verifies it.</p><p class="hint">Nothing here is verified beyond what the “What verifies it” lines say; for the full list see the README.</p>';
+</script>
+</body>
+</html>

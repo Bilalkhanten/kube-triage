@@ -146,39 +146,67 @@ $ kube-triage investigate -n shop -s checkout --no-kubernetes --json | jq '.entr
 
 ## Architecture
 
-```text
-                       read-only                                   read-only
-   +------------+   GET/list/log only    +---------------------+   GET only    +-------------+
-   | Kubernetes |<-----------------------|                     |-------------->| Prometheus  |
-   | API server |                        |   @kube-triage/     |               +-------------+
-   +------------+                        |   connectors        |   GET only    +-------------+
-                                         |  (plugins, each     |-------------->| Loki        |
-   +------------+   GET deployments      |   redacts secrets   |               +-------------+
-   | GitHub API |<-----------------------|   at the boundary)  |
-   +------------+                        +----------+----------+
-                                                    | Evidence[]
-                                                    v
-                                         +---------------------+
-                                         |  @kube-triage/core  |
-                                         |  timeline  (redacts |
-                                         |  again, dedupes)    |
-                                         |  rules --> causes   |
-                                         |  correlation        |
-                                         |  runbook matching   |
-                                         +----+------+------+--+
-                                              |      |      |
-                          +-------------------+      |      +--------------------+
-                          v                          v                           v
-                 +----------------+        +-----------------+          +-------------------+
-                 | cli            |        | mcp-server      |          | api  (Fastify)    |
-                 | investigate    |        | stdio, per-tool |          | PostgreSQL        |
-                 | exit 0 / 1 / 2 |        | permissions     |          | audit log (chain) |
-                 +----------------+        +-----------------+          +---------+---------+
-                                                                                  |
-                                                                        +---------v---------+
-                                                                        | web (Next.js)     |
-                                                                        | read-only viewer  |
-                                                                        +-------------------+
+GitHub renders the diagrams below (zoom and pan with the controls on each diagram). For a diagram you can
+click through, with what each part may touch and what verifies it, open
+[`docs/architecture.html`](docs/architecture.html) in a browser (clone the repo, or download the file).
+
+```mermaid
+flowchart LR
+  subgraph SRC["sources: read-only (GET / list / log)"]
+    K8S[("Kubernetes API<br/>pods, events, logs")]
+    PROM[("Prometheus<br/>range checks, alerts")]
+    LOKI[("Loki<br/>LogQL range")]
+    GH[("GitHub API<br/>deployments")]
+  end
+  subgraph CONN["@kube-triage/connectors"]
+    C["plugins<br/>GET-only clients<br/>redact at the boundary"]
+  end
+  subgraph CORE["@kube-triage/core"]
+    TL["timeline<br/>order, dedupe, redact again"]
+    COR["change correlation<br/>must precede first problem"]
+    RULES["hypothesis rules<br/>deterministic, cite evidence ids"]
+    RB["runbook matching"]
+    TL --> COR --> RULES --> RB
+  end
+  CLI["cli<br/>exit 0 / 1 / 2"]
+  MCP["mcp-server<br/>stdio, per-tool permissions"]
+  API["api<br/>auth, rate limits, audit"]
+  PG[("PostgreSQL 16<br/>incidents + hash-chained audit log")]
+  WEB["web<br/>read-only dashboard"]
+
+  K8S & PROM & LOKI & GH --> C --> TL
+  RB --> CLI & MCP & API
+  API --> PG
+  WEB -->|"GET /v1/incidents (viewer key)"| API
+
+  classDef ext fill:#1b1b18,stroke:#8a8672,color:#ece8d6;
+  classDef pkg fill:#2a2200,stroke:#ffb000,color:#ffe9b0;
+  class K8S,PROM,LOKI,GH,PG ext;
+  class C,TL,COR,RULES,RB,CLI,MCP,API,WEB pkg;
+```
+
+One investigation through the API, from request to stored incident:
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant U as client (investigator key)
+  participant A as api
+  participant C as connectors
+  participant S as k8s / Prometheus / Loki / GitHub
+  participant K as core
+  participant D as PostgreSQL
+  U->>A: POST /v1/investigations {namespace, service, since}
+  A->>A: authenticate, role check, rate limit, concurrency gate
+  A->>A: validate scope (DNS-1123 label)
+  A->>C: collect evidence
+  C->>S: read-only GET / list / log
+  S-->>C: raw data
+  C-->>A: Evidence[] (secrets already redacted)
+  A->>K: buildTimeline, rules, correlation, runbooks
+  K-->>A: timeline + likely causes citing evidence ids
+  A->>D: insert incident, append audit entry (hash covers previous row)
+  A-->>U: incident with timeline and causes
 ```
 
 ### Repository layout

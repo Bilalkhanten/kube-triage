@@ -27,12 +27,13 @@
   <text x="82" y="224" font-family="'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="19" fill="#8fa8c4">Evidence in. Timeline out. Every cause cites its evidence.</text>
 
   <!-- chips -->
-  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="19" fill="#d6e4f2">
-    <rect x="80" y="278" width="118" height="42" rx="21" fill="#ffffff" fill-opacity="0.10"/><text x="139" y="305" text-anchor="middle">collect</text>
-    <rect x="212" y="278" width="138" height="42" rx="21" fill="#ffffff" fill-opacity="0.10"/><text x="281" y="305" text-anchor="middle">correlate</text>
-    <rect x="364" y="278" width="118" height="42" rx="21" fill="#ffffff" fill-opacity="0.10"/><text x="423" y="305" text-anchor="middle">explain</text>
-    <rect x="496" y="278" width="98" height="42" rx="21" fill="#ffffff" fill-opacity="0.10"/><text x="545" y="305" text-anchor="middle">audit</text>
-    <rect x="608" y="278" width="128" height="42" rx="21" fill="#3ccf9a" fill-opacity="0.22" stroke="#3ccf9a" stroke-opacity="0.55"/><text x="672" y="305" text-anchor="middle" fill="#9df0cf">read-only</text>
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="17" fill="#d6e4f2">
+    <rect x="80" y="262" width="114" height="38" rx="19" fill="#3ccf9a" fill-opacity="0.22" stroke="#3ccf9a" stroke-opacity="0.55"/><text x="137" y="287" text-anchor="middle" fill="#9df0cf">GET-only</text>
+    <rect x="206" y="262" width="228" height="38" rx="19" fill="#ffffff" fill-opacity="0.10"/><text x="320" y="287" text-anchor="middle">RBAC get/list/watch</text>
+    <rect x="446" y="262" width="135" height="38" rx="19" fill="#ffffff" fill-opacity="0.10"/><text x="513" y="287" text-anchor="middle">exit 0|1|2</text>
+    <rect x="80" y="314" width="186" height="38" rx="19" fill="#ffffff" fill-opacity="0.10"/><text x="173" y="339" text-anchor="middle">redact@boundary</text>
+    <rect x="278" y="314" width="217" height="38" rx="19" fill="#ffffff" fill-opacity="0.10"/><text x="386" y="339" text-anchor="middle">sha256 audit chain</text>
+    <rect x="507" y="314" width="125" height="38" rx="19" fill="#ffffff" fill-opacity="0.10"/><text x="569" y="339" text-anchor="middle">MCP/stdio</text>
   </g>
 
   <!-- terminal window -->

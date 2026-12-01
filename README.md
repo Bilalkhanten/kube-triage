@@ -13,12 +13,12 @@
 </p>
 
 <p align="center">
-  [![CI](https://github.com/Bilalkhanten/kube-triage/actions/workflows/ci.yml/badge.svg)](https://github.com/Bilalkhanten/kube-triage/actions/workflows/ci.yml)
-  [![Kind demo](https://github.com/Bilalkhanten/kube-triage/actions/workflows/demo.yml/badge.svg)](https://github.com/Bilalkhanten/kube-triage/actions/workflows/demo.yml)
-  [![Live services](https://github.com/Bilalkhanten/kube-triage/actions/workflows/live.yml/badge.svg)](https://github.com/Bilalkhanten/kube-triage/actions/workflows/live.yml)
-  [![Dashboard e2e](https://github.com/Bilalkhanten/kube-triage/actions/workflows/e2e.yml/badge.svg)](https://github.com/Bilalkhanten/kube-triage/actions/workflows/e2e.yml)
-  [![Helm chart](https://github.com/Bilalkhanten/kube-triage/actions/workflows/chart.yml/badge.svg)](https://github.com/Bilalkhanten/kube-triage/actions/workflows/chart.yml)
-  [![Container images](https://github.com/Bilalkhanten/kube-triage/actions/workflows/images.yml/badge.svg)](https://github.com/Bilalkhanten/kube-triage/actions/workflows/images.yml)
+  <a href="https://github.com/Bilalkhanten/kube-triage/actions/workflows/ci.yml"><img src="https://github.com/Bilalkhanten/kube-triage/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/Bilalkhanten/kube-triage/actions/workflows/demo.yml"><img src="https://github.com/Bilalkhanten/kube-triage/actions/workflows/demo.yml/badge.svg" alt="Kind demo"></a>
+  <a href="https://github.com/Bilalkhanten/kube-triage/actions/workflows/live.yml"><img src="https://github.com/Bilalkhanten/kube-triage/actions/workflows/live.yml/badge.svg" alt="Live services"></a>
+  <a href="https://github.com/Bilalkhanten/kube-triage/actions/workflows/e2e.yml"><img src="https://github.com/Bilalkhanten/kube-triage/actions/workflows/e2e.yml/badge.svg" alt="Dashboard e2e"></a>
+  <a href="https://github.com/Bilalkhanten/kube-triage/actions/workflows/chart.yml"><img src="https://github.com/Bilalkhanten/kube-triage/actions/workflows/chart.yml/badge.svg" alt="Helm chart"></a>
+  <a href="https://github.com/Bilalkhanten/kube-triage/actions/workflows/images.yml"><img src="https://github.com/Bilalkhanten/kube-triage/actions/workflows/images.yml/badge.svg" alt="Container images"></a>
 </p>
 
 <p align="center">

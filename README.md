@@ -291,6 +291,9 @@ pnpm --filter @kube-triage/web exec playwright install chromium
 pnpm --filter @kube-triage/web test:e2e   # dashboard browser test; needs DATABASE_URL and both builds
 ```
 
+Commits must carry an email that is verified on the GitHub account to count as contributions; see
+[docs/COMMIT_IDENTITY.md](docs/COMMIT_IDENTITY.md) for how to check.
+
 ## Roadmap
 
 See [docs/BACKLOG.md](docs/BACKLOG.md). Next: ownership chain (Pod to ReplicaSet to Deployment), then node, HPA and PVC

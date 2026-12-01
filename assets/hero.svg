@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 420" width="1280" height="420" role="img" aria-labelledby="t d">
+  <title id="t">kube-triage</title>
+  <desc id="d">kube-triage, a read-only incident copilot for Kubernetes and Prometheus. Pipeline: connectors, redact, timeline, rules, causes. Status bar: read-only, GET only, exit codes 0, 1, 2, sha256 audit chain, MCP over stdio.</desc>
+  <defs>
+    <pattern id="scan" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="1" fill="#ffffff" fill-opacity="0.035"/></pattern>
+    <clipPath id="card"><rect width="1280" height="420" rx="14"/></clipPath>
+  </defs>
+  <g clip-path="url(#card)" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">
+    <rect width="1280" height="420" fill="#0c0d0e"/>
+    <rect width="1280" height="420" fill="url(#scan)"/>
+    <text x="60" y="58" font-size="15" fill="#7d7a68" xml:space="preserve">~/kube-triage    access: read-only    mutating verbs: none</text>
+    <text x="60" y="140" font-size="84" font-weight="700" fill="#ffb000">kube-triage</text>
+    <rect x="622" y="82" width="40" height="70" fill="#ffb000"/>
+    <text x="62" y="184" font-size="20" fill="#ece8d6"><tspan fill="#7d7a68"># </tspan>read-only incident copilot for kubernetes + prometheus</text>
+    <text x="62" y="214" font-size="17" fill="#7d7a68">evidence[] <tspan fill="#ffb000">--&gt;</tspan> timeline <tspan fill="#ffb000">--&gt;</tspan> causes[].evidenceIds</text>
+    <rect x="60" y="252" width="190" height="92" fill="none" stroke="#ffb000" stroke-width="1.5"/>
+    <rect x="60" y="252" width="190" height="28" fill="#ffb000"/><text x="72" y="272" font-size="16" font-weight="700" fill="#0c0d0e">1  connectors</text>
+    <text x="72" y="306" font-size="15" fill="#ece8d6">GET / list / log</text>
+    <text x="72" y="328" font-size="14" fill="#7d7a68">k8s prom loki gh</text>
+    <line x1="254" y1="304" x2="280" y2="304" stroke="#ffb000" stroke-width="2"/><polygon points="278,298 288,304 278,310" fill="#ffb000"/>
+    <rect x="290" y="252" width="190" height="92" fill="none" stroke="#ffb000" stroke-width="1.5"/>
+    <rect x="290" y="252" width="190" height="28" fill="#ffb000"/><text x="302" y="272" font-size="16" font-weight="700" fill="#0c0d0e">2  redact</text>
+    <text x="302" y="306" font-size="15" fill="#ece8d6">bearer, JWT, keys</text>
+    <text x="302" y="328" font-size="14" fill="#7d7a68">at the boundary</text>
+    <line x1="484" y1="304" x2="510" y2="304" stroke="#ffb000" stroke-width="2"/><polygon points="508,298 518,304 508,310" fill="#ffb000"/>
+    <rect x="520" y="252" width="190" height="92" fill="none" stroke="#ffb000" stroke-width="1.5"/>
+    <rect x="520" y="252" width="190" height="28" fill="#ffb000"/><text x="532" y="272" font-size="16" font-weight="700" fill="#0c0d0e">3  timeline</text>
+    <text x="532" y="306" font-size="15" fill="#ece8d6">ordered, deduped</text>
+    <text x="532" y="328" font-size="14" fill="#7d7a68">redacted again</text>
+    <line x1="714" y1="304" x2="740" y2="304" stroke="#ffb000" stroke-width="2"/><polygon points="738,298 748,304 738,310" fill="#ffb000"/>
+    <rect x="750" y="252" width="190" height="92" fill="none" stroke="#ffb000" stroke-width="1.5"/>
+    <rect x="750" y="252" width="190" height="28" fill="#ffb000"/><text x="762" y="272" font-size="16" font-weight="700" fill="#0c0d0e">4  rules</text>
+    <text x="762" y="306" font-size="15" fill="#ece8d6">deterministic</text>
+    <text x="762" y="328" font-size="14" fill="#7d7a68">no model, no guess</text>
+    <line x1="944" y1="304" x2="970" y2="304" stroke="#ffb000" stroke-width="2"/><polygon points="968,298 978,304 968,310" fill="#ffb000"/>
+    <rect x="980" y="252" width="190" height="92" fill="none" stroke="#ffb000" stroke-width="1.5"/>
+    <rect x="980" y="252" width="190" height="28" fill="#ffb000"/><text x="992" y="272" font-size="16" font-weight="700" fill="#0c0d0e">5  causes</text>
+    <text x="992" y="306" font-size="15" fill="#ece8d6">cite evidence ids</text>
+    <text x="992" y="328" font-size="14" fill="#7d7a68">+ runbook to read</text>
+    <rect y="388" width="1280" height="32" fill="#ffb000"/>
+    <text x="60" y="409" font-size="15" font-weight="700" fill="#0c0d0e" xml:space="preserve">-- READ-ONLY --    GET only    RBAC get/list/watch    exit 0|1|2    sha256 audit chain    MCP/stdio</text>
+  </g>
+</svg>

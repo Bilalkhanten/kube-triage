@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/banner.svg" alt="kube-triage: read-only incident copilot for Kubernetes and Prometheus" width="100%">
+  <img src="assets/hero.svg" alt="kube-triage: read-only incident copilot for Kubernetes and Prometheus" width="100%">
 </p>
 
 <p align="center">

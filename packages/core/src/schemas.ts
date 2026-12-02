@@ -29,6 +29,8 @@ export const EvidenceSchema = z.object({
   severity: SeveritySchema,
   summary: z.string().min(1),
   subject: SubjectSchema,
+  /** The workload that owns the subject (for a Pod: its Deployment, StatefulSet and so on), when known. */
+  workload: z.object({ kind: z.string().min(1), name: z.string().min(1) }).optional(),
   /** Machine-readable labels that hypothesis rules match on, e.g. "oom-killed". */
   tags: z.array(z.string()).default([]),
   /** Raw details for drill-down. Never include secrets; redaction is applied anyway. */

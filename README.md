@@ -244,7 +244,7 @@ kube-triage/
 | Part | What it is | State |
 | --- | --- | --- |
 | `@kube-triage/core` | Evidence, timeline, hypothesis rules, change correlation, runbooks, redaction, plugin registry | working |
-| `@kube-triage/connectors` | Kubernetes (pods, events), Prometheus (range checks, alerts), Loki (error log patterns), GitHub deployments | working |
+| `@kube-triage/connectors` | Kubernetes (pods, events, owning workload via ReplicaSet), Prometheus (range checks, alerts), Loki (error log patterns), GitHub deployments | working |
 | `@kube-triage/cli` | `kube-triage investigate` | working |
 | `@kube-triage/mcp-server` | MCP server over stdio with one read-only `investigate` tool | working |
 | `@kube-triage/api` | Incident store on PostgreSQL, hash-chained audit log, API-key auth | working |
@@ -518,7 +518,7 @@ Commits must carry an email that is verified on the GitHub account to count as c
 
 ## Roadmap
 
-See [docs/BACKLOG.md](docs/BACKLOG.md). Next: ownership chain (Pod to ReplicaSet to Deployment), then node, HPA and PVC
+See [docs/BACKLOG.md](docs/BACKLOG.md). Next: showing workload grouping in the MCP, API and dashboard output, then node, HPA and PVC
 evidence, an optional LLM summary layer that is off by default, and actions that need explicit approval and are audit-logged.
 
 ## License

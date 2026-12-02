@@ -151,6 +151,26 @@ describe("kube-triage investigate", () => {
   });
 });
 
+describe("renderTimeline workloads", () => {
+  it("lists affected workloads with their pods and evidence numbers, and skips info-only ones", () => {
+    const e = (id: string, severity: "info" | "critical", name: string, workload: { kind: string; name: string }) =>
+      EvidenceSchema.parse({ id, source: "kubernetes", kind: "k8s.pod.condition", observedAt: "2026-01-01T10:20:00Z", severity, summary: id, subject: { kind: "Pod", name }, workload });
+    const text = renderTimeline(
+      {
+        scope: { namespace: "shop", from: "2026-01-01T10:00:00Z", to: "2026-01-01T11:00:00Z" },
+        generatedAt: NOW.toISOString(),
+        entries: [e("a", "critical", "checkout-1", { kind: "Deployment", name: "checkout" }), e("b", "info", "quiet-1", { kind: "Deployment", name: "quiet" })],
+        hypotheses: [],
+        errors: [],
+      },
+      { color: false },
+    );
+    expect(text).toContain("Affected workloads");
+    expect(text).toContain("CRIT  Deployment/checkout, 1 pod: checkout-1  evidence: [1]");
+    expect(text).not.toContain("Deployment/quiet");
+  });
+});
+
 describe("renderTimeline", () => {
   const scope = { namespace: "shop", from: "2026-01-01T10:00:00Z", to: "2026-01-01T11:00:00Z" };
 

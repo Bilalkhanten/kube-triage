@@ -1,4 +1,4 @@
-import { CoreV1Api, KubeConfig } from "@kubernetes/client-node";
+import { AppsV1Api, CoreV1Api, KubeConfig } from "@kubernetes/client-node";
 import type { KubeReader, PodLogRequest } from "./reader.js";
 
 /** Hard cap on bytes read per container log, whatever the tail length. */
@@ -19,6 +19,7 @@ export function createKubeReader(options: KubeClientOptions = {}): KubeReader {
   else kc.loadFromDefault();
   if (options.context) kc.setCurrentContext(options.context);
   const core = kc.makeApiClient(CoreV1Api);
+  const apps = kc.makeApiClient(AppsV1Api);
 
   const readPodLog = async (r: PodLogRequest): Promise<string> =>
     core.readNamespacedPodLog({
@@ -35,6 +36,10 @@ export function createKubeReader(options: KubeClientOptions = {}): KubeReader {
     ...(options.podLogs ? { readPodLog } : {}),
     async listPods(namespace) {
       const res = await core.listNamespacedPod({ namespace });
+      return res.items;
+    },
+    async listReplicaSets(namespace) {
+      const res = await apps.listNamespacedReplicaSet({ namespace });
       return res.items;
     },
     async listEvents(namespace) {

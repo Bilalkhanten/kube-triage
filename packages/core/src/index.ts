@@ -8,3 +8,4 @@ export * from "./duration.js";
 export * from "./plugin.js";
 export * from "./runbooks.js";
 export * from "./report.js";
+export * from "./workloads.js";

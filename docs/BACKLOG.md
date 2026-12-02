@@ -67,9 +67,16 @@ test in CI does that.
 - [x] **5. Pod logs with redaction.** (Opt-in, behind `KUBE_TRIAGE_POD_LOGS`.) Add recent log tail (including previous container) to the
   Kubernetes reader, redacted at the boundary, size-capped, as evidence. *Done when:* tests prove
   secrets in logs never reach the timeline and that huge logs are truncated.
-- [ ] **6. Ownership chain.** Resolve Pod to ReplicaSet to Deployment so evidence is grouped by
-  workload. (Rollout events are already tagged and correlated with the first problem.) *Done when:*
-  a bad-rollout fixture groups the failing pods under the Deployment that rolled out.
+- [x] **6. Ownership chain.** Pods resolve through their ReplicaSet to the owning Deployment (or
+  StatefulSet, DaemonSet, Job) via controller owner references, and evidence carries an optional
+  `workload`. `groupByWorkload` in core and an "Affected workloads" section in the CLI output group
+  failing pods by workload. A bad-rollout fixture groups the failing pods and the rollout event under
+  the Deployment; unresolvable owners stay ungrouped. Fixture-tested only, not yet run on a live cluster.
+- [ ] **6b. Show workloads in the MCP, API and dashboard.** The `workload` field already travels in
+  evidence JSON; surface the grouping where people read results. *Done when:* the MCP `investigate`
+  text, the API incident response and the dashboard detail page each show affected workloads, with
+  tests for all three, and the demo assertions check that the `crashlog` pod is grouped under its
+  Deployment (live check in CI).
 - [ ] **7. Node, HPA and PVC evidence.** Node conditions (memory/disk pressure), HPA at max
   replicas, PVC pending. *Done when:* each has a fixture, a tag and a hypothesis rule with tests.
 - [x] **8. Finer-grained MCP tools.** Separate tools for pod status, events and a single Prometheus

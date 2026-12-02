@@ -1,4 +1,4 @@
-import { emptyTimelineMessage, matchRunbooks, type Runbook, type Severity, type Timeline } from "@kube-triage/core";
+import { emptyTimelineMessage, groupByWorkload, matchRunbooks, type Runbook, type Severity, type Timeline } from "@kube-triage/core";
 
 export interface RenderOptions {
   color: boolean;
@@ -44,6 +44,18 @@ export function renderTimeline(timeline: Timeline, { color, runbooks = [] }: Ren
       `  ${n} ${clock(e.observedAt)}  ${paint(color, sev.color, sev.text)}  ${paint(color, "cyan", e.source.padEnd(10))} ${e.summary}`,
     );
   });
+
+  // Only workloads with something wrong are worth a line; a healthy owner of one noisy event is not.
+  const workloads = groupByWorkload(entries).filter((g) => g.worst !== "info");
+  if (workloads.length > 0) {
+    lines.push("", paint(color, "bold", "Affected workloads"));
+    for (const g of workloads) {
+      const sev = SEVERITY_LABEL[g.worst];
+      const pods = g.pods.length > 0 ? `, ${g.pods.length} ${g.pods.length === 1 ? "pod" : "pods"}: ${g.pods.join(", ")}` : "";
+      const cites = g.evidenceIds.map((id) => numberById.get(id)).filter((n): n is number => n !== undefined);
+      lines.push(`  ${paint(color, sev.color, sev.text)}  ${g.kind}/${g.name}${pods}  evidence: ${cites.map((n) => `[${n}]`).join(" ")}`);
+    }
+  }
 
   const runbooksByHypothesis = matchRunbooks(hypotheses, runbooks);
   if (hypotheses.length > 0) {

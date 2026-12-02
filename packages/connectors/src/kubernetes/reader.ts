@@ -24,10 +24,16 @@ const ContainerState = z.object({
     .nullish().transform(nullToUndefined),
 });
 
+const OwnerReferences = z
+  .array(z.object({ kind: z.string(), name: z.string(), controller: z.boolean().nullish().transform(nullToUndefined) }))
+  .nullish()
+  .transform(nullToUndefined);
+
 export const PodSchema = z.object({
   metadata: z.object({
     name: z.string(),
     namespace: optString,
+    ownerReferences: OwnerReferences,
     labels: z.record(z.string(), z.string()).nullish().transform(nullToUndefined),
   }),
   status: z
@@ -60,6 +66,11 @@ export const PodSchema = z.object({
 });
 export type Pod = z.infer<typeof PodSchema>;
 
+export const ReplicaSetSchema = z.object({
+  metadata: z.object({ name: z.string(), ownerReferences: OwnerReferences }),
+});
+export type ReplicaSet = z.infer<typeof ReplicaSetSchema>;
+
 export const EventSchema = z.object({
   metadata: z.object({ name: optString, creationTimestamp: optTime }).nullish().transform(nullToUndefined),
   type: optString,
@@ -89,6 +100,8 @@ export interface PodLogRequest {
 export interface KubeReader {
   listPods(namespace: string, signal?: AbortSignal): Promise<unknown[]>;
   listEvents(namespace: string, signal?: AbortSignal): Promise<unknown[]>;
+  /** Optional: lets Pods be traced through their ReplicaSet to the owning Deployment. */
+  listReplicaSets?(namespace: string, signal?: AbortSignal): Promise<unknown[]>;
   /**
    * Reads recent log lines, each prefixed with an RFC 3339 timestamp. Optional: it needs the extra
    * `pods/log` permission, so it is only wired up when pod logs are switched on.

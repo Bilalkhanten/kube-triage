@@ -1,6 +1,6 @@
 import { redactSecrets, redactValue, type CollectOptions, type Connector, type Evidence, type InvestigationScope, type Severity } from "@kube-triage/core";
 import { looksLikeError, logPatternEvidence, type LogEntry } from "../logs.js";
-import { EventSchema, PodSchema, type KubeEvent, type KubeReader, type Pod } from "./reader.js";
+import { EventSchema, PodSchema, ReplicaSetSchema, type KubeEvent, type KubeReader, type Pod, type ReplicaSet } from "./reader.js";
 
 const WAITING_REASONS: Record<string, { tags: string[]; severity: Severity }> = {
   CrashLoopBackOff: { tags: ["crash-loop"], severity: "critical" },
@@ -39,12 +39,19 @@ export class KubernetesConnector implements Connector {
   }
 
   async collect(scope: InvestigationScope, options: CollectOptions = {}): Promise<Evidence[]> {
-    const [rawPods, rawEvents] = await Promise.all([
+    const [rawPods, rawEvents, rawReplicaSets] = await Promise.all([
       this.reader.listPods(scope.namespace, options.signal),
       this.reader.listEvents(scope.namespace, options.signal),
+      // Ownership is extra context: if ReplicaSets cannot be listed (for example RBAC), keep the rest.
+      this.reader.listReplicaSets ? this.reader.listReplicaSets(scope.namespace, options.signal).catch(() => []) : Promise.resolve([]),
     ]);
     const pods = rawPods.map((p) => PodSchema.parse(p)).filter((p) => matchesService(p.metadata.name, p.metadata.labels, scope.service));
     const events = rawEvents.map((e) => EventSchema.parse(e));
+    const replicaSets = rawReplicaSets.flatMap((r) => {
+      const parsed = ReplicaSetSchema.safeParse(r);
+      return parsed.success ? [parsed.data] : [];
+    });
+    const owners = ownerResolver(pods, replicaSets);
 
     const logEvidence = this.podLogs && this.reader.readPodLog ? await this.readLogs(pods, scope, options.signal) : [];
 
@@ -53,7 +60,7 @@ export class KubernetesConnector implements Connector {
       ...pods.flatMap((p) => podEvidence(p, scope)),
       ...events.flatMap((e) => eventEvidence(e, scope)),
       ...logEvidence,
-    ].map((e) => redactValue(e));
+    ].map((e) => redactValue(withWorkload(e, owners)));
   }
 
   /** Reads the logs of a few unhealthy pods and keeps only their error lines. */
@@ -97,6 +104,41 @@ export class KubernetesConnector implements Connector {
     }
     return out;
   }
+}
+
+type Workload = { kind: string; name: string };
+
+/**
+ * Pod -> ReplicaSet -> Deployment through controller owner references. A Pod owned directly by a
+ * StatefulSet, DaemonSet or Job is its own workload's member; a ReplicaSet with no Deployment owner
+ * is itself the workload. Anything that cannot be resolved stays ungrouped.
+ */
+function ownerResolver(pods: Pod[], replicaSets: ReplicaSet[]): (kind: string, name: string) => Workload | undefined {
+  const controller = (refs: Array<{ kind: string; name: string; controller?: boolean | undefined }> | undefined) =>
+    refs?.find((r) => r.controller) ?? (refs?.length === 1 ? refs[0] : undefined);
+  const rsOwner = new Map(replicaSets.map((r) => [r.metadata.name, controller(r.metadata.ownerReferences)]));
+  const podOwner = new Map(pods.map((p) => [p.metadata.name, controller(p.metadata.ownerReferences)]));
+  // A ReplicaSet we never saw (listing failed or it is gone) is not guessed at.
+  const fromReplicaSet = (name: string): Workload | undefined => {
+    if (!rsOwner.has(name)) return undefined;
+    const owner = rsOwner.get(name);
+    return owner?.kind === "Deployment" ? { kind: "Deployment", name: owner.name } : { kind: "ReplicaSet", name };
+  };
+  return (kind, name) => {
+    if (kind === "Pod") {
+      const owner = podOwner.get(name);
+      if (!owner) return undefined;
+      return owner.kind === "ReplicaSet" ? fromReplicaSet(owner.name) : { kind: owner.kind, name: owner.name };
+    }
+    if (kind === "ReplicaSet") return fromReplicaSet(name);
+    if (kind === "Deployment" || kind === "StatefulSet" || kind === "DaemonSet") return { kind, name };
+    return undefined;
+  };
+}
+
+function withWorkload(e: Evidence, owners: (kind: string, name: string) => Workload | undefined): Evidence {
+  const workload = owners(e.subject.kind, e.subject.name);
+  return workload ? { ...e, workload } : e;
 }
 
 type LogRead = NonNullable<KubeReader["readPodLog"]>;

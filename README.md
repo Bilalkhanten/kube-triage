@@ -246,9 +246,9 @@ kube-triage/
 | `@kube-triage/core` | Evidence, timeline, hypothesis rules, change correlation, runbooks, redaction, plugin registry | working |
 | `@kube-triage/connectors` | Kubernetes (pods, events, owning workload via ReplicaSet), Prometheus (range checks, alerts), Loki (error log patterns), GitHub deployments | working |
 | `@kube-triage/cli` | `kube-triage investigate` | working |
-| `@kube-triage/mcp-server` | MCP server over stdio with one read-only `investigate` tool | working |
-| `@kube-triage/api` | Incident store on PostgreSQL, hash-chained audit log, API-key auth | working |
-| `@kube-triage/web` | Read-only dashboard: incident list, causes and timeline | working |
+| `@kube-triage/mcp-server` | MCP server over stdio with one read-only `investigate` tool (results include affected workloads) | working |
+| `@kube-triage/api` | Incident store on PostgreSQL, hash-chained audit log, API-key auth, affected workloads on incident detail | working |
+| `@kube-triage/web` | Read-only dashboard: incident list, causes, affected workloads and timeline | working |
 | `runbooks/` | Eleven Markdown runbooks, one or more per likely cause | working |
 | `deploy/` | Dockerfiles and a Helm chart with read-only RBAC | written, see below |
 | `demo/` | kind cluster, Prometheus, kube-state-metrics and three broken apps, plus a CI job that investigates them | working in CI (see below) |
@@ -518,8 +518,7 @@ Commits must carry an email that is verified on the GitHub account to count as c
 
 ## Roadmap
 
-See [docs/BACKLOG.md](docs/BACKLOG.md). Next: showing workload grouping in the MCP, API and dashboard output, then node, HPA and PVC
-evidence, an optional LLM summary layer that is off by default, and actions that need explicit approval and are audit-logged.
+See [docs/BACKLOG.md](docs/BACKLOG.md). Next: node, HPA and PVC evidence, an optional LLM summary layer that is off by default, and actions that need explicit approval and are audit-logged.
 
 ## License
 

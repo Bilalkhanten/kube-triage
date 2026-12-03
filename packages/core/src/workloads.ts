@@ -32,3 +32,8 @@ export function groupByWorkload(entries: Evidence[]): WorkloadGroup[] {
   }
   return [...groups.values()].sort((a, b) => RANK[b.worst] - RANK[a.worst] || `${a.kind}/${a.name}`.localeCompare(`${b.kind}/${b.name}`));
 }
+
+/** Workloads with something wrong: a healthy owner of one noisy info event is not worth a line. */
+export function affectedWorkloads(entries: Evidence[]): WorkloadGroup[] {
+  return groupByWorkload(entries).filter((g) => g.worst !== "info");
+}

@@ -83,6 +83,16 @@ describe("kube-triage MCP server", () => {
     expect(b.runbooks).toBeUndefined();
   });
 
+  it("lists affected workloads next to the timeline", async () => {
+    const k = spy("kubernetes", async () => [{ ...evidence(), workload: { kind: "Deployment", name: "checkout" } }]);
+    const client = await connect([k.connector]);
+    const out = JSON.parse(text(await client.callTool({ name: "investigate", arguments: { namespace: "shop" } })));
+    expect(out.workloads).toHaveLength(1);
+    expect(out.workloads[0]).toMatchObject({ kind: "Deployment", name: "checkout", worst: "critical" });
+    const plain = JSON.parse(text(await (await connect([spy("kubernetes", async () => [evidence()]).connector])).callTool({ name: "investigate", arguments: { namespace: "shop" } })));
+    expect(plain.workloads).toEqual([]);
+  });
+
   it("defaults the window to 30 minutes", async () => {
     const k = spy("kubernetes", async () => []);
     const client = await connect([k.connector]);

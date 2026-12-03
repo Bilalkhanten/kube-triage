@@ -72,11 +72,17 @@ test in CI does that.
   `workload`. `groupByWorkload` in core and an "Affected workloads" section in the CLI output group
   failing pods by workload. A bad-rollout fixture groups the failing pods and the rollout event under
   the Deployment; unresolvable owners stay ungrouped. Fixture-tested only, not yet run on a live cluster.
-- [ ] **6b. Show workloads in the MCP, API and dashboard.** The `workload` field already travels in
-  evidence JSON; surface the grouping where people read results. *Done when:* the MCP `investigate`
-  text, the API incident response and the dashboard detail page each show affected workloads, with
-  tests for all three, and the demo assertions check that the `crashlog` pod is grouped under its
-  Deployment (live check in CI).
+- [x] **6b. Show workloads in the MCP, API and dashboard (written).** `affectedWorkloads` in core
+  (workloads with something above info) is shared by the CLI, the MCP `investigate` result
+  (`workloads`), the API incident detail (`workloads`) and the dashboard "Affected workloads"
+  section. Tests cover core, MCP (in-memory client), API (against PostgreSQL 16, run locally) and the
+  web view model; the demo assertions now require `crashlog` evidence to carry
+  `Deployment/crashlog`. Not yet seen on a live cluster: the new demo assertion has not run in CI.
+- [ ] **6c. Confirm the workload assertion in CI.** Push, read the `demo` job, and fix whatever the
+  live cluster shows (for example owner resolution RBAC or ReplicaSet lookups). *Done when:* the `demo`
+  job passes with the `crashlog`-under-Deployment check; then README may say workload grouping was
+  verified on kind. The dashboard e2e test does not cover the new section yet; add a fixture with an
+  owned pod if it is cheap.
 - [ ] **7. Node, HPA and PVC evidence.** Node conditions (memory/disk pressure), HPA at max
   replicas, PVC pending. *Done when:* each has a fixture, a tag and a hypothesis rule with tests.
 - [x] **8. Finer-grained MCP tools.** Separate tools for pod status, events and a single Prometheus

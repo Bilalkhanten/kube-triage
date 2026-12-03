@@ -1,4 +1,4 @@
-import type { Confidence, RunbookRef, Severity, Timeline } from "@kube-triage/core";
+import { affectedWorkloads, type Confidence, type RunbookRef, type Severity, type Timeline } from "@kube-triage/core";
 
 export type Tone = Severity | "none";
 
@@ -25,6 +25,25 @@ export interface HypothesisCard {
   checks: string[];
   /** Runbooks that apply to this cause, by title. The Markdown stays in the repository. */
   runbooks: Array<{ id: string; title: string }>;
+}
+
+export interface WorkloadRow {
+  label: string;
+  tone: Severity;
+  pods: string[];
+  /** Numbers of the timeline rows about this workload. */
+  cites: number[];
+}
+
+/** Workloads with something wrong, worst first, citing timeline row numbers. */
+export function workloadRows(timeline: Timeline): WorkloadRow[] {
+  const numberById = new Map(timeline.entries.map((e, i) => [e.id, i + 1]));
+  return affectedWorkloads(timeline.entries).map((g) => ({
+    label: `${g.kind}/${g.name}`,
+    tone: g.worst,
+    pods: g.pods,
+    cites: g.evidenceIds.map((id) => numberById.get(id)).filter((n): n is number => n !== undefined),
+  }));
 }
 
 /** "10:20:00", always UTC so a shared screen reads the same for everyone. */

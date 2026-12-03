@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { emptyTimelineMessage } from "@kube-triage/core";
 import { Badge } from "../../../components/badge";
 import { getIncident } from "../../../lib/api";
-import { CONFIDENCE_CLASSES, dateTime, hypothesisCards, timelineRows, TONE_CLASSES, TONE_LABEL } from "../../../lib/view";
+import { CONFIDENCE_CLASSES, dateTime, hypothesisCards, timelineRows, TONE_CLASSES, TONE_LABEL, workloadRows } from "../../../lib/view";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +14,7 @@ export default async function IncidentPage({ params }: { params: Promise<{ id: s
 
   const rows = timelineRows(incident.timeline);
   const causes = hypothesisCards(incident.timeline, incident.runbooks);
+  const workloads = workloadRows(incident.timeline);
   const target = incident.service ? `${incident.namespace}/${incident.service}` : incident.namespace;
 
   return (
@@ -80,6 +81,22 @@ export default async function IncidentPage({ params }: { params: Promise<{ id: s
           </ol>
         )}
       </section>
+
+      {workloads.length > 0 && (
+        <section className="mt-10" aria-labelledby="workloads">
+          <h2 id="workloads" className="text-lg font-semibold">Affected workloads</h2>
+          <ul className="mt-4 space-y-2">
+            {workloads.map((w) => (
+              <li key={w.label} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
+                <Badge className={TONE_CLASSES[w.tone]}>{TONE_LABEL[w.tone]}</Badge>
+                <span className="font-mono">{w.label}</span>
+                {w.pods.length > 0 && <span className="min-w-0 break-words text-slate-600 dark:text-slate-400">{w.pods.length === 1 ? "pod" : "pods"}: {w.pods.join(", ")}</span>}
+                <span className="text-slate-600 dark:text-slate-400">evidence {w.cites.map((n) => `[${n}]`).join(" ")}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="mt-10" aria-labelledby="timeline">
         <h2 id="timeline" className="text-lg font-semibold">Timeline ({rows.length})</h2>

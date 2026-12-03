@@ -1,4 +1,4 @@
-import { investigate, parseDuration, redactSecrets, runbookRefs, type Connector, type Runbook, type Severity, type Timeline } from "@kube-triage/core";
+import { affectedWorkloads, investigate, parseDuration, redactSecrets, runbookRefs, type Connector, type Runbook, type Severity, type Timeline } from "@kube-triage/core";
 import { and, desc, eq, lt } from "drizzle-orm";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -100,6 +100,7 @@ function detail(row: IncidentRow, runbooks: Runbook[] = []) {
     windowFrom: row.windowFrom.toISOString(),
     windowTo: row.windowTo.toISOString(),
     timeline: row.timeline,
+    workloads: affectedWorkloads(row.timeline.entries),
     runbooks: runbookRefs(row.timeline.hypotheses, runbooks),
   };
 }

@@ -1,4 +1,4 @@
-import { emptyTimelineMessage, groupByWorkload, matchRunbooks, type Runbook, type Severity, type Timeline } from "@kube-triage/core";
+import { affectedWorkloads, emptyTimelineMessage, matchRunbooks, type Runbook, type Severity, type Timeline } from "@kube-triage/core";
 
 export interface RenderOptions {
   color: boolean;
@@ -45,8 +45,7 @@ export function renderTimeline(timeline: Timeline, { color, runbooks = [] }: Ren
     );
   });
 
-  // Only workloads with something wrong are worth a line; a healthy owner of one noisy event is not.
-  const workloads = groupByWorkload(entries).filter((g) => g.worst !== "info");
+  const workloads = affectedWorkloads(entries);
   if (workloads.length > 0) {
     lines.push("", paint(color, "bold", "Affected workloads"));
     for (const g of workloads) {

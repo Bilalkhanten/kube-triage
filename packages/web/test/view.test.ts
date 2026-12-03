@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildTimeline, type EvidenceInput } from "@kube-triage/core";
-import { clock, dateTime, hypothesisCards, timelineRows } from "../src/lib/view.js";
+import { clock, dateTime, hypothesisCards, timelineRows, workloadRows } from "../src/lib/view.js";
 
 const scope = { namespace: "shop", from: "2026-01-01T10:00:00Z", to: "2026-01-01T11:00:00Z" };
 const ev = (id: string, at: string, tags: string[] = [], severity: EvidenceInput["severity"] = "warning"): EvidenceInput => ({
@@ -59,5 +59,24 @@ describe("view model", () => {
   it("formats times in UTC regardless of the machine's timezone", () => {
     expect(clock("2026-01-01T10:20:05+02:00")).toBe("08:20:05");
     expect(dateTime("2026-01-01T23:59:59Z")).toBe("2026-01-01 23:59 UTC");
+  });
+});
+
+describe("workloadRows", () => {
+  it("groups failing pods under their workload and cites timeline rows", () => {
+    const owned = (id: string, at: string, pod: string, severity: EvidenceInput["severity"]): EvidenceInput => ({
+      ...ev(id, at, [], severity),
+      subject: { kind: "Pod", name: pod },
+      workload: { kind: "Deployment", name: "checkout" },
+    });
+    const t = buildTimeline({
+      scope,
+      evidence: [owned("a", "2026-01-01T10:10:00Z", "checkout-1", "warning"), owned("b", "2026-01-01T10:20:00Z", "checkout-2", "critical"), ev("x", "2026-01-01T10:30:00Z")],
+    });
+    expect(workloadRows(t)).toEqual([{ label: "Deployment/checkout", tone: "critical", pods: ["checkout-1", "checkout-2"], cites: [1, 2] }]);
+  });
+
+  it("is empty when nothing has an owner", () => {
+    expect(workloadRows(buildTimeline({ scope, evidence: [ev("x", "2026-01-01T10:30:00Z")] }))).toEqual([]);
   });
 });

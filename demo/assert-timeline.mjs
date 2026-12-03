@@ -36,6 +36,9 @@ export function checkTimeline(timeline) {
   if (!logs.some((e) => e.summary.includes(LOG_EXPECTED.message))) {
     failures.push(`no pod log evidence about ${LOG_EXPECTED.app} containing "${LOG_EXPECTED.message}"`);
   }
+  // Ownership: pods of the log app must resolve through their ReplicaSet to the Deployment of that name.
+  const owned = entries.filter((e) => e.subject?.name?.startsWith(`${LOG_EXPECTED.app}-`) && e.workload?.kind === "Deployment" && e.workload?.name === LOG_EXPECTED.app);
+  if (owned.length === 0) failures.push(`no evidence about ${LOG_EXPECTED.app} is grouped under Deployment/${LOG_EXPECTED.app}`);
   if (JSON.stringify(timeline).includes(LOG_EXPECTED.secret)) failures.push("a secret from a pod log reached the timeline unredacted");
   const sources = new Set(entries.map((e) => e.source));
   if (!sources.has("kubernetes")) failures.push("no evidence from the kubernetes connector");

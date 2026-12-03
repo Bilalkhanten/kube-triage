@@ -14,10 +14,10 @@ const root = join(dir, "..");
 const docs = (file: string) =>
   parseAllDocuments(readFileSync(join(dir, "manifests", file), "utf8")).map((d) => d.toJS() as Record<string, any>);
 
-function timelineFor(causes: string[], sources = ["kubernetes", "prometheus"], withLog = true) {
+function timelineFor(causes: string[], sources = ["kubernetes", "prometheus"], withLog = true, withWorkload = true) {
   const entries = [
     ...EXPECTED.map(({ app }, i) => ({ id: `e${i}`, source: sources[0], subject: { kind: "Pod", name: `${app}-abc-xyz` } })),
-    ...(withLog ? [{ id: "l0", source: "kubernetes", kind: "k8s.pod.log-pattern", summary: `Log errors in ${LOG_EXPECTED.app}-abc-xyz: ERROR ${LOG_EXPECTED.message} token=[REDACTED]`, subject: { kind: "Pod", name: `${LOG_EXPECTED.app}-abc-xyz` } }] : []),
+    ...(withLog ? [{ id: "l0", source: "kubernetes", kind: "k8s.pod.log-pattern", summary: `Log errors in ${LOG_EXPECTED.app}-abc-xyz: ERROR ${LOG_EXPECTED.message} token=[REDACTED]`, subject: { kind: "Pod", name: `${LOG_EXPECTED.app}-abc-xyz` }, ...(withWorkload ? { workload: { kind: "Deployment", name: LOG_EXPECTED.app } } : {}) }] : []),
     ...sources.slice(1).map((source, i) => ({ id: `p${i}`, source, subject: { kind: "Pod", name: "oom-abc-xyz" } })),
   ];
   const hypotheses = EXPECTED.filter((x) => causes.includes(x.cause)).map(({ cause }) => ({ id: cause, evidenceIds: [`e${EXPECTED.findIndex((x) => x.cause === cause)}`] }));
@@ -60,6 +60,10 @@ describe("demo assertions", () => {
     const log = t.entries.find((e) => e.id === "l0") as { summary: string };
     log.summary = `ERROR ${LOG_EXPECTED.message} token=${LOG_EXPECTED.secret}-123`;
     expect(checkTimeline(t).join("\n")).toContain("unredacted");
+  });
+
+  it("requires the log app's evidence to be grouped under its Deployment", () => {
+    expect(checkTimeline(timelineFor(all, ["kubernetes", "prometheus"], true, false)).join("\n")).toContain("grouped under Deployment/crashlog");
   });
 
   it("does not throw on garbage input", () => {

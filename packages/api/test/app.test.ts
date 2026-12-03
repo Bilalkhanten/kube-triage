@@ -99,6 +99,38 @@ describe.skipIf(!DATABASE_URL)("HTTP API", () => {
     expect(JSON.stringify(body)).not.toContain("hunter2");
   });
 
+  it("lists affected workloads on the incident detail", async () => {
+    const owned: Connector = {
+      name: "kubernetes",
+      collect: async () => [
+        EvidenceSchema.parse({
+          id: "w1",
+          source: "kubernetes",
+          kind: "k8s.pod.container-terminated",
+          observedAt: "2026-01-01T10:40:00Z",
+          severity: "critical",
+          summary: "Container app in checkout-abc was OOMKilled",
+          subject: { kind: "Pod", name: "checkout-abc", namespace: "shop" },
+          workload: { kind: "Deployment", name: "checkout" },
+          tags: ["oom-killed"],
+        }),
+      ],
+    };
+    const owning = buildApp({
+      db: t.db,
+      authenticator: new ApiKeyAuthenticator([{ id: "oncall", sha256: investigator.sha256, role: "investigator" }]),
+      connectors: () => [owned],
+      now: () => NOW,
+    });
+    const created = await owning.inject({ method: "POST", url: "/v1/investigations", headers: as(investigator), payload: { namespace: "shop" } });
+    expect(created.json().workloads).toEqual([{ kind: "Deployment", name: "checkout", evidenceIds: ["w1"], pods: ["checkout-abc"], worst: "critical" }]);
+    const read = await owning.inject({ method: "GET", url: `/v1/incidents/${created.json().id}`, headers: as(investigator) });
+    expect(read.json().workloads).toHaveLength(1);
+    // Evidence without an owner yields an empty list, not an error.
+    expect((await app.inject({ method: "GET", url: `/v1/incidents/${incidentId}`, headers: as(viewer) })).json().workloads).toEqual([]);
+    await owning.close();
+  });
+
   it("points at runbooks when configured, matched at read time, and at none otherwise", async () => {
     // Without runbooks configured the field is present and empty.
     expect((await app.inject({ method: "GET", url: `/v1/incidents/${incidentId}`, headers: as(viewer) })).json().runbooks).toEqual([]);

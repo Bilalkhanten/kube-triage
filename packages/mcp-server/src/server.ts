@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { investigate, parseDuration, redactSecrets, runbookRefs, type Connector, type Runbook } from "@kube-triage/core";
+import { affectedWorkloads, investigate, parseDuration, redactSecrets, runbookRefs, type Connector, type Runbook } from "@kube-triage/core";
 
 /** Longest look-back window one tool call may request. Keeps Prometheus range queries bounded. */
 export const MAX_SINCE_MS = 7 * 86_400_000;
@@ -76,7 +76,8 @@ export function createServer(deps: ServerDeps): McpServer {
       connectors,
       { now, signal },
     );
-    return deps.runbooks ? { ...timeline, runbooks: runbookRefs(timeline.hypotheses, deps.runbooks) } : timeline;
+    const withWorkloads = { ...timeline, workloads: affectedWorkloads(timeline.entries) };
+    return deps.runbooks ? { ...withWorkloads, runbooks: runbookRefs(timeline.hypotheses, deps.runbooks) } : withWorkloads;
   }
 
   // Every tool that could exist, by name. Registration happens only for the enabled ones.

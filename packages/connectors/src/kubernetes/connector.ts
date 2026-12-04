@@ -209,30 +209,41 @@ function podEvidence(pod: Pod, scope: InvestigationScope): Evidence[] {
       });
     }
 
-    if (lastTerminated?.reason === "OOMKilled") {
-      out.push({
-        id: `kubernetes:pod:${name}:${cs.name}:terminated:OOMKilled`,
-        source: "kubernetes",
-        kind: "k8s.pod.container-terminated",
-        observedAt: (lastTerminated.finishedAt ?? fallbackTime).toISOString(),
-        severity: "critical",
-        summary: `Container ${cs.name} in ${name} was OOMKilled (exit code ${lastTerminated.exitCode ?? "unknown"})`,
-        subject,
-        tags: ["oom-killed"],
-        data: { container: cs.name, exitCode: lastTerminated.exitCode, restartCount: cs.restartCount },
-      });
-    } else if (lastTerminated && (lastTerminated.exitCode ?? 0) !== 0) {
-      out.push({
-        id: `kubernetes:pod:${name}:${cs.name}:terminated:${lastTerminated.reason ?? "Error"}`,
-        source: "kubernetes",
-        kind: "k8s.pod.container-terminated",
-        observedAt: (lastTerminated.finishedAt ?? fallbackTime).toISOString(),
-        severity: "warning",
-        summary: `Container ${cs.name} in ${name} exited with code ${lastTerminated.exitCode}${lastTerminated.reason ? ` (${lastTerminated.reason})` : ""}`,
-        subject,
-        tags: ["container-error"],
-        data: { container: cs.name, exitCode: lastTerminated.exitCode, reason: lastTerminated.reason },
-      });
+    // Between restarts the current state is itself a termination and can be newer than lastState
+    // (for example OOMKilled now, an ordinary error exit before). Report both, not only one.
+    const terminations = [cs.state?.terminated, cs.lastState?.terminated].filter((t): t is NonNullable<typeof t> => !!t);
+    const seen = new Set<string>();
+    for (const t of terminations) {
+      const oom = t.reason === "OOMKilled";
+      if (!oom && (t.exitCode ?? 0) === 0) continue;
+      const id = `kubernetes:pod:${name}:${cs.name}:terminated:${oom ? "OOMKilled" : (t.reason ?? "Error")}`;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      if (oom) {
+        out.push({
+          id,
+          source: "kubernetes",
+          kind: "k8s.pod.container-terminated",
+          observedAt: (t.finishedAt ?? fallbackTime).toISOString(),
+          severity: "critical",
+          summary: `Container ${cs.name} in ${name} was OOMKilled (exit code ${t.exitCode ?? "unknown"})`,
+          subject,
+          tags: ["oom-killed"],
+          data: { container: cs.name, exitCode: t.exitCode, restartCount: cs.restartCount },
+        });
+      } else {
+        out.push({
+          id,
+          source: "kubernetes",
+          kind: "k8s.pod.container-terminated",
+          observedAt: (t.finishedAt ?? fallbackTime).toISOString(),
+          severity: "warning",
+          summary: `Container ${cs.name} in ${name} exited with code ${t.exitCode}${t.reason ? ` (${t.reason})` : ""}`,
+          subject,
+          tags: ["container-error"],
+          data: { container: cs.name, exitCode: t.exitCode, reason: t.reason },
+        });
+      }
     }
 
     if (cs.restartCount >= RESTART_THRESHOLD) {

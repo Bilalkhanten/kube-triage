@@ -78,11 +78,15 @@ test in CI does that.
   section. Tests cover core, MCP (in-memory client), API (against PostgreSQL 16, run locally) and the
   web view model; the demo assertions now require `crashlog` evidence to carry
   `Deployment/crashlog`. Not yet seen on a live cluster: the new demo assertion has not run in CI.
-- [ ] **6c. Confirm the workload assertion in CI.** Push, read the `demo` job, and fix whatever the
-  live cluster shows (for example owner resolution RBAC or ReplicaSet lookups). *Done when:* the `demo`
-  job passes with the `crashlog`-under-Deployment check; then README may say workload grouping was
-  verified on kind. The dashboard e2e test does not cover the new section yet; add a fixture with an
-  owned pod if it is cheap.
+- [x] **6c. Confirm the workload assertion in CI.** The `demo` job passed with the
+  `crashlog`-under-Deployment check on 5424404 (one run), so README now says owner resolution was
+  verified on kind. A run on 4d4afa0 failed with a missing OOM cause: `state.terminated` was
+  `OOMKilled` while `lastState` held an older `Error` exit, and the connector only read `lastState`. Fixed
+  (both terminations are reported) with a unit test.
+- [ ] **6d. Re-confirm the demo after the termination fix, and cover the workloads section in the
+  dashboard e2e.** *Done when:* the `demo` job passes on the commit with the fix (ideally several runs,
+  since the OOM failure was intermittent), and the Playwright suite renders the "Affected workloads"
+  section from a fixture with an owned pod.
 - [ ] **7. Node, HPA and PVC evidence.** Node conditions (memory/disk pressure), HPA at max
   replicas, PVC pending. *Done when:* each has a fixture, a tag and a hypothesis rule with tests.
 - [x] **8. Finer-grained MCP tools.** Separate tools for pod status, events and a single Prometheus

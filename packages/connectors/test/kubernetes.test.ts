@@ -85,6 +85,28 @@ describe("KubernetesConnector", () => {
     expect(tagsFor("kubernetes:pod:checkout-pending:unschedulable")).toEqual(["unschedulable"]);
   });
 
+  it("reports an OOM kill in the current terminated state even when lastState holds an older error exit", async () => {
+    // Seen on a live cluster: between restarts state.terminated is OOMKilled while lastState is an earlier error.
+    const racing = {
+      metadata: { name: "hog-1", namespace: "shop", labels: { app: "hog" } },
+      status: {
+        containerStatuses: [
+          {
+            name: "app",
+            restartCount: 2,
+            state: { terminated: { reason: "OOMKilled", exitCode: 137, finishedAt: "2026-01-01T10:30:00Z" } },
+            lastState: { terminated: { reason: "Error", exitCode: 137, finishedAt: "2026-01-01T10:25:00Z" } },
+          },
+        ],
+      },
+    };
+    const evidence = await new KubernetesConnector({ reader: reader({ listPods: async () => [racing] }) }).collect({ ...scope, service: "hog" });
+    const oom = evidence.find((e) => e.id === "kubernetes:pod:hog-1:app:terminated:OOMKilled");
+    expect(oom?.tags).toEqual(["oom-killed"]);
+    expect(oom?.observedAt).toBe("2026-01-01T10:30:00.000Z");
+    expect(evidence.some((e) => e.id === "kubernetes:pod:hog-1:app:terminated:Error")).toBe(true);
+  });
+
   it("uses the time the failure actually happened", async () => {
     const evidence = await new KubernetesConnector({ reader: reader() }).collect(scope);
     expect(evidence.find((e) => e.id.endsWith("terminated:OOMKilled"))?.observedAt).toBe("2026-01-01T10:20:00.000Z");

@@ -286,6 +286,11 @@ kube-triage/
   reading, redaction of the fake credential and the fallback have each passed on a real cluster. The
   whole CI workflow, `demo` job included, then passed on five consecutive runs (#24 to #28, one kind
   version, one runner type), so it is stable at that sample size, not proven flake-free.
+  Owner resolution (pod, ReplicaSet, Deployment) is asserted live too: the `demo` job passed on the
+  commit that added the check (`crashlog` evidence grouped under `Deployment/crashlog`), one run only.
+  A run just before it failed with a missing OOM cause: the live pod had `OOMKilled` as its current
+  terminated state and an older error exit in `lastState`, and the connector read only `lastState`. It
+  now reports both; that fix is covered by a unit test and has not yet been re-run on a cluster.
 - **Verified against a real Loki and the real GitHub API, in CI:** the `live-services` job (`live/`)
   pushes lines to a digest-pinned Loki 3.4.2, reads them back through the Loki connector and asserts
   per-pod grouping, secret redaction and service scoping; it also lists deployments of a public

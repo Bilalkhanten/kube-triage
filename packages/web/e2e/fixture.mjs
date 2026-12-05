@@ -14,6 +14,7 @@ export const API_KEYS = JSON.stringify([{ id: "e2e-viewer", role: "viewer", sha2
 export const INCIDENT_ID = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
 export const INCIDENT_TITLE = "checkout is crash-looping after an OOM kill";
 export const CAUSE_TITLE = "Container killed for exceeding its memory limit";
+export const WORKLOAD_LABEL = "Deployment/checkout";
 export const EVIDENCE_SUMMARY = "checkout-7d9f was OOMKilled (exit code 137)";
 
 const t = (minutes) => new Date(Date.UTC(2026, 0, 15, 12, minutes)).toISOString();
@@ -30,6 +31,7 @@ export const TIMELINE = {
       severity: "critical",
       summary: EVIDENCE_SUMMARY,
       subject: { kind: "Pod", name: "checkout-7d9f", namespace: "shop" },
+      workload: { kind: "Deployment", name: "checkout" },
       tags: ["oom-killed"],
       data: {},
     },

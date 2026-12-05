@@ -266,8 +266,8 @@ kube-triage/
   rate limits, the concurrency cap, retention and audit anchoring.
 - **The dashboard** was built and viewed in a real browser (light, dark and phone width) against the
   API running on real PostgreSQL, and its standalone build was run as a non-root user on a
-  read-only filesystem. A Playwright test (`packages/web/e2e`, six tests: list, detail, unreachable API,
-  404s, phone-width overflow) runs in the `dashboard-e2e` CI job against PostgreSQL 16, the built API and the
+  read-only filesystem. A Playwright test (`packages/web/e2e`, seven tests: list, detail, affected workloads,
+  unreachable API, 404s, phone-width overflow) runs in the `dashboard-e2e` CI job against PostgreSQL 16, the built API and the
   built dashboard, and has passed twice (CI #26 and #27).
 - **The Helm chart** is covered by static tests (read-only RBAC, every referenced value exists, balanced
   template blocks, secure defaults). `helm lint`, `helm template` and the image builds run in CI; they

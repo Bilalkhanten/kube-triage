@@ -83,10 +83,12 @@ test in CI does that.
   verified on kind. A run on 4d4afa0 failed with a missing OOM cause: `state.terminated` was
   `OOMKilled` while `lastState` held an older `Error` exit, and the connector only read `lastState`. Fixed
   (both terminations are reported) with a unit test.
-- [ ] **6d. Re-confirm the demo after the termination fix, and cover the workloads section in the
-  dashboard e2e.** *Done when:* the `demo` job passes on the commit with the fix (ideally several runs,
-  since the OOM failure was intermittent), and the Playwright suite renders the "Affected workloads"
-  section from a fixture with an owned pod.
+- [x] **6d. Cover the workloads section in the dashboard e2e.** The Playwright fixture's evidence
+  carries `Deployment/checkout` and a new test asserts the "Affected workloads" section shows the
+  workload, its pod and the cited evidence number (seven tests now; passed locally against PostgreSQL 16).
+- [ ] **6e. Re-confirm the demo after the termination fix.** *Done when:* the `demo` job passes on a
+  commit containing the `OOMKilled` current-state fix (ideally several runs, since the OOM failure was
+  intermittent), and README says so with the run numbers.
 - [ ] **7. Node, HPA and PVC evidence.** Node conditions (memory/disk pressure), HPA at max
   replicas, PVC pending. *Done when:* each has a fixture, a tag and a hypothesis rule with tests.
 - [x] **8. Finer-grained MCP tools.** Separate tools for pod status, events and a single Prometheus

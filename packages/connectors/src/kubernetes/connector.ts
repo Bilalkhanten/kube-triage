@@ -1,6 +1,6 @@
 import { redactSecrets, redactValue, type CollectOptions, type Connector, type Evidence, type InvestigationScope, type Severity } from "@kube-triage/core";
 import { looksLikeError, logPatternEvidence, type LogEntry } from "../logs.js";
-import { EventSchema, PodSchema, ReplicaSetSchema, type KubeEvent, type KubeReader, type Pod, type ReplicaSet } from "./reader.js";
+import { EventSchema, HpaSchema, PodSchema, PvcSchema, ReplicaSetSchema, type Hpa, type KubeEvent, type KubeReader, type Pod, type Pvc, type ReplicaSet } from "./reader.js";
 
 const WAITING_REASONS: Record<string, { tags: string[]; severity: Severity }> = {
   CrashLoopBackOff: { tags: ["crash-loop"], severity: "critical" },
@@ -39,12 +39,25 @@ export class KubernetesConnector implements Connector {
   }
 
   async collect(scope: InvestigationScope, options: CollectOptions = {}): Promise<Evidence[]> {
-    const [rawPods, rawEvents, rawReplicaSets] = await Promise.all([
+    // Extra context: if these cannot be listed (for example RBAC), keep the rest.
+    const optional = (list: ((ns: string, signal?: AbortSignal) => Promise<unknown[]>) | undefined) =>
+      list ? list(scope.namespace, options.signal).catch(() => []) : Promise.resolve([]);
+    const [rawPods, rawEvents, rawReplicaSets, rawPvcs, rawHpas] = await Promise.all([
       this.reader.listPods(scope.namespace, options.signal),
       this.reader.listEvents(scope.namespace, options.signal),
       // Ownership is extra context: if ReplicaSets cannot be listed (for example RBAC), keep the rest.
-      this.reader.listReplicaSets ? this.reader.listReplicaSets(scope.namespace, options.signal).catch(() => []) : Promise.resolve([]),
+      optional(this.reader.listReplicaSets?.bind(this.reader)),
+      optional(this.reader.listPersistentVolumeClaims?.bind(this.reader)),
+      optional(this.reader.listHorizontalPodAutoscalers?.bind(this.reader)),
     ]);
+    const pvcs = rawPvcs.flatMap((r) => {
+      const parsed = PvcSchema.safeParse(r);
+      return parsed.success ? [parsed.data] : [];
+    });
+    const hpas = rawHpas.flatMap((r) => {
+      const parsed = HpaSchema.safeParse(r);
+      return parsed.success ? [parsed.data] : [];
+    });
     const pods = rawPods.map((p) => PodSchema.parse(p)).filter((p) => matchesService(p.metadata.name, p.metadata.labels, scope.service));
     const events = rawEvents.map((e) => EventSchema.parse(e));
     const replicaSets = rawReplicaSets.flatMap((r) => {
@@ -59,6 +72,8 @@ export class KubernetesConnector implements Connector {
     return [
       ...pods.flatMap((p) => podEvidence(p, scope)),
       ...events.flatMap((e) => eventEvidence(e, scope)),
+      ...pvcs.flatMap((c) => pvcEvidence(c, scope)),
+      ...hpas.flatMap((h) => hpaEvidence(h, scope)),
       ...logEvidence,
     ].map((e) => redactValue(withWorkload(e, owners)));
   }
@@ -290,6 +305,72 @@ function podEvidence(pod: Pod, scope: InvestigationScope): Evidence[] {
     }
   }
   return out;
+}
+
+/** A claim named like a StatefulSet volume (`data-checkout-0`) belongs to that service too. */
+function claimMatchesService(name: string, labels: Record<string, string> | undefined, service?: string): boolean {
+  if (!service) return true;
+  return matchesService(name, labels, service) || name.endsWith(`-${service}`) || new RegExp(`-${escapeRegExp(service)}-\\d+$`).test(name);
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function clampTime(date: Date | undefined, scope: InvestigationScope): string {
+  const from = Date.parse(scope.from);
+  const to = Date.parse(scope.to);
+  const t = date ? date.getTime() : to;
+  return new Date(Math.min(Math.max(t, from), to)).toISOString();
+}
+
+function pvcEvidence(pvc: Pvc, scope: InvestigationScope): Evidence[] {
+  if (pvc.status?.phase !== "Pending") return [];
+  const name = pvc.metadata.name;
+  if (!claimMatchesService(name, pvc.metadata.labels, scope.service)) return [];
+  // A claim created after the window cannot explain anything inside it.
+  if (pvc.metadata.creationTimestamp && pvc.metadata.creationTimestamp.getTime() > Date.parse(scope.to)) return [];
+  const storageClass = pvc.spec?.storageClassName;
+  return [
+    {
+      id: `kubernetes:pvc:${name}:pending`,
+      source: "kubernetes",
+      kind: "k8s.pvc.pending",
+      observedAt: clampTime(pvc.metadata.creationTimestamp, scope),
+      severity: "warning",
+      summary: `PersistentVolumeClaim ${name} is still Pending${storageClass ? ` (storage class ${storageClass})` : " (no storage class set)"}`,
+      subject: { kind: "PersistentVolumeClaim", name, namespace: scope.namespace },
+      tags: ["pvc-pending"],
+      data: { storageClass },
+    },
+  ];
+}
+
+function hpaEvidence(hpa: Hpa, scope: InvestigationScope): Evidence[] {
+  const name = hpa.metadata.name;
+  const target = hpa.spec.scaleTargetRef;
+  if (scope.service && !matchesService(target?.name ?? name, hpa.metadata.labels, scope.service) && !matchesService(name, hpa.metadata.labels, scope.service)) return [];
+  const max = hpa.spec.maxReplicas;
+  const current = hpa.status?.currentReplicas;
+  const desired = hpa.status?.desiredReplicas;
+  const limited = hpa.status?.conditions?.find((c) => c.type === "ScalingLimited" && c.status === "True" && c.reason === "TooManyReplicas");
+  // A real HPA caps its own desiredReplicas at the maximum, so the reliable signal is the
+  // ScalingLimited condition. An autoscaler that merely sits at max, satisfied, is healthy.
+  const wantsMore = current !== undefined && desired !== undefined && current >= max && desired > max;
+  if (!limited && !wantsMore) return [];
+  return [
+    {
+      id: `kubernetes:hpa:${name}:at-max`,
+      source: "kubernetes",
+      kind: "k8s.hpa.at-max",
+      observedAt: clampTime(limited?.lastTransitionTime, scope),
+      severity: "warning",
+      summary: `HorizontalPodAutoscaler ${name} is at its maximum of ${max} replicas and wants more${target?.name ? ` (target ${target.kind ?? "workload"} ${target.name})` : ""}`,
+      subject: { kind: "HorizontalPodAutoscaler", name, namespace: scope.namespace },
+      tags: ["hpa-maxed"],
+      data: { maxReplicas: max, currentReplicas: current, desiredReplicas: desired },
+    },
+  ];
 }
 
 function eventTime(e: KubeEvent): Date | undefined {

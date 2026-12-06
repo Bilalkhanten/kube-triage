@@ -244,7 +244,7 @@ kube-triage/
 | Part | What it is | State |
 | --- | --- | --- |
 | `@kube-triage/core` | Evidence, timeline, hypothesis rules, change correlation, runbooks, redaction, plugin registry | working |
-| `@kube-triage/connectors` | Kubernetes (pods, events, owning workload via ReplicaSet), Prometheus (range checks, alerts), Loki (error log patterns), GitHub deployments | working |
+| `@kube-triage/connectors` | Kubernetes (pods, events, owning workload via ReplicaSet, Pending PVCs, HPAs at max), Prometheus (range checks, alerts), Loki (error log patterns), GitHub deployments | working |
 | `@kube-triage/cli` | `kube-triage investigate` | working |
 | `@kube-triage/mcp-server` | MCP server over stdio with one read-only `investigate` tool (results include affected workloads) | working |
 | `@kube-triage/api` | Incident store on PostgreSQL, hash-chained audit log, API-key auth, affected workloads on incident detail | working |
@@ -290,7 +290,8 @@ kube-triage/
   commit that added the check (`crashlog` evidence grouped under `Deployment/crashlog`), one run only.
   A run just before it failed with a missing OOM cause: the live pod had `OOMKilled` as its current
   terminated state and an older error exit in `lastState`, and the connector read only `lastState`. It
-  now reports both; that fix is covered by a unit test and has not yet been re-run on a cluster.
+  now reports both; that fix is covered by a unit test, and the `demo` job has since passed twice with it
+  (runs #9 and #10), which is encouraging for an intermittent failure but a small sample.
 - **Verified against a real Loki and the real GitHub API, in CI:** the `live-services` job (`live/`)
   pushes lines to a digest-pinned Loki 3.4.2, reads them back through the Loki connector and asserts
   per-pod grouping, secret redaction and service scoping; it also lists deployments of a public
@@ -458,7 +459,7 @@ helm install kube-triage deploy/helm/kube-triage \
 ```
 
 The chart never creates Secrets and refuses to render until you name them. The API's service
-account can only `get`, `list` and `watch` pods, events, deployments and replica sets, never Secrets.
+account can only `get`, `list` and `watch` pods, events, deployments, replica sets, persistent volume claims and horizontal pod autoscalers, never Secrets.
 Set `rbac.namespaces` to grant that in specific namespaces instead of cluster-wide. `rbac.podLogs=true` adds a single
 `pods/log` `get` rule and turns on pod log reading; it is off by default. Containers run as
 non-root with a read-only root filesystem and no capabilities. No Ingress is created.
@@ -523,7 +524,7 @@ Commits must carry an email that is verified on the GitHub account to count as c
 
 ## Roadmap
 
-See [docs/BACKLOG.md](docs/BACKLOG.md). Next: node, HPA and PVC evidence, an optional LLM summary layer that is off by default, and actions that need explicit approval and are audit-logged.
+See [docs/BACKLOG.md](docs/BACKLOG.md). Next: node pressure evidence (PVC and HPA evidence are in, fixture-tested only), an optional LLM summary layer that is off by default, and actions that need explicit approval and are audit-logged.
 
 ## License
 

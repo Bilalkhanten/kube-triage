@@ -124,6 +124,16 @@ export const SCENARIOS: Scenario[] = [
     top: "mount-failure",
   },
   {
+    name: "claim stuck Pending",
+    world: { pvcs: [{ metadata: { name: "data-checkout-0", creationTimestamp: "2026-01-01T10:05:00Z" }, spec: { storageClassName: "missing" }, status: { phase: "Pending" } }] },
+    top: "pvc-pending",
+  },
+  {
+    name: "autoscaler at its maximum",
+    world: { hpas: [{ metadata: { name: "checkout" }, spec: { maxReplicas: 4, scaleTargetRef: { kind: "Deployment", name: "checkout" } }, status: { currentReplicas: 4, desiredReplicas: 7 } }] },
+    top: "hpa-maxed",
+  },
+  {
     name: "bad deploy: crash loop begins minutes after a recorded deployment",
     world: {
       deployments: [{ id: 7, sha: "c0ffee1234567890", at: "2026-01-01T10:15:00Z" }],

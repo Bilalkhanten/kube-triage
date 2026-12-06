@@ -92,6 +92,26 @@ const RULES: Rule[] = [
     checks: ["Check the PersistentVolumeClaim status and the storage backend."],
   },
   {
+    id: "pvc-pending",
+    tags: ["pvc-pending"],
+    title: "A PersistentVolumeClaim is stuck Pending",
+    rationale: "A claim has not been bound to a volume, so pods that need it cannot start.",
+    checks: [
+      "Describe the claim and read its events: a missing storage class or provisioner failure is shown there.",
+      "Check that the storage class exists and has capacity or a working provisioner.",
+    ],
+  },
+  {
+    id: "hpa-maxed",
+    tags: ["hpa-maxed"],
+    title: "Autoscaler is at its maximum replicas",
+    rationale: "The HorizontalPodAutoscaler wants more replicas than its maximum allows, so load is not being absorbed.",
+    checks: [
+      "Compare current load with what maxReplicas can serve; raise the maximum if the nodes have room.",
+      "If pods cannot be scheduled, the cause may be cluster capacity rather than the autoscaler setting.",
+    ],
+  },
+  {
     id: "eviction",
     tags: ["evicted"],
     title: "Pod was evicted from its node",

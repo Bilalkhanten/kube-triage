@@ -71,6 +71,37 @@ export const ReplicaSetSchema = z.object({
 });
 export type ReplicaSet = z.infer<typeof ReplicaSetSchema>;
 
+export const PvcSchema = z.object({
+  metadata: z.object({
+    name: z.string(),
+    labels: z.record(z.string(), z.string()).nullish().transform(nullToUndefined),
+    creationTimestamp: optTime,
+  }),
+  spec: z.object({ storageClassName: optString }).nullish().transform(nullToUndefined),
+  status: z.object({ phase: optString }).nullish().transform(nullToUndefined),
+});
+export type Pvc = z.infer<typeof PvcSchema>;
+
+export const HpaSchema = z.object({
+  metadata: z.object({ name: z.string(), labels: z.record(z.string(), z.string()).nullish().transform(nullToUndefined) }),
+  spec: z.object({
+    maxReplicas: z.number(),
+    scaleTargetRef: z.object({ kind: optString, name: optString }).nullish().transform(nullToUndefined),
+  }),
+  status: z
+    .object({
+      currentReplicas: optNumber,
+      desiredReplicas: optNumber,
+      conditions: z
+        .array(z.object({ type: z.string(), status: z.string(), reason: optString, lastTransitionTime: optTime }))
+        .nullish()
+        .transform(nullToUndefined),
+    })
+    .nullish()
+    .transform(nullToUndefined),
+});
+export type Hpa = z.infer<typeof HpaSchema>;
+
 export const EventSchema = z.object({
   metadata: z.object({ name: optString, creationTimestamp: optTime }).nullish().transform(nullToUndefined),
   type: optString,
@@ -102,6 +133,10 @@ export interface KubeReader {
   listEvents(namespace: string, signal?: AbortSignal): Promise<unknown[]>;
   /** Optional: lets Pods be traced through their ReplicaSet to the owning Deployment. */
   listReplicaSets?(namespace: string, signal?: AbortSignal): Promise<unknown[]>;
+  /** Optional: PersistentVolumeClaims, to spot claims stuck Pending. */
+  listPersistentVolumeClaims?(namespace: string, signal?: AbortSignal): Promise<unknown[]>;
+  /** Optional: HorizontalPodAutoscalers, to spot autoscalers stuck at their maximum. */
+  listHorizontalPodAutoscalers?(namespace: string, signal?: AbortSignal): Promise<unknown[]>;
   /**
    * Reads recent log lines, each prefixed with an RFC 3339 timestamp. Optional: it needs the extra
    * `pods/log` permission, so it is only wired up when pod logs are switched on.

@@ -21,6 +21,8 @@ const ns = (iso: string) => `${Date.parse(iso)}000000`;
 export interface World {
   pods?: unknown[];
   events?: unknown[];
+  pvcs?: unknown[];
+  hpas?: unknown[];
   /** Metric samples by check: [pod, [[isoTime, value], ...]] */
   restarts?: Array<[string, Array<[string, number]>]>;
   throttling?: Array<[string, Array<[string, number]>]>;
@@ -104,6 +106,8 @@ export async function investigateWorld(world: World): Promise<Timeline> {
       return world.pods ?? [];
     },
     listEvents: async () => world.events ?? [],
+    listPersistentVolumeClaims: async () => world.pvcs ?? [],
+    listHorizontalPodAutoscalers: async () => world.hpas ?? [],
     readPodLog: async (r) => (world.podLogs?.[r.previous ? `${r.pod}:previous` : r.pod] ?? []).join("\n"),
   };
   return investigate(

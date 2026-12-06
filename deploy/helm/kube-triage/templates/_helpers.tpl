@@ -36,10 +36,13 @@ resources, and never Secrets. A test in the repository fails if a write verb or 
 */}}
 {{- define "kube-triage.readOnlyRules" -}}
 - apiGroups: [""]
-  resources: ["pods", "events"]
+  resources: ["pods", "events", "persistentvolumeclaims"]
   verbs: ["get", "list", "watch"]
 - apiGroups: ["apps"]
   resources: ["deployments", "replicasets"]
+  verbs: ["get", "list", "watch"]
+- apiGroups: ["autoscaling"]
+  resources: ["horizontalpodautoscalers"]
   verbs: ["get", "list", "watch"]
 {{- if .Values.rbac.podLogs }}
 - apiGroups: [""]

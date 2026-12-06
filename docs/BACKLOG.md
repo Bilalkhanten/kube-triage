@@ -86,11 +86,22 @@ test in CI does that.
 - [x] **6d. Cover the workloads section in the dashboard e2e.** The Playwright fixture's evidence
   carries `Deployment/checkout` and a new test asserts the "Affected workloads" section shows the
   workload, its pod and the cited evidence number (seven tests now; passed locally against PostgreSQL 16).
-- [ ] **6e. Re-confirm the demo after the termination fix.** *Done when:* the `demo` job passes on a
-  commit containing the `OOMKilled` current-state fix (ideally several runs, since the OOM failure was
-  intermittent), and README says so with the run numbers.
-- [ ] **7. Node, HPA and PVC evidence.** Node conditions (memory/disk pressure), HPA at max
-  replicas, PVC pending. *Done when:* each has a fixture, a tag and a hypothesis rule with tests.
+- [x] **6e. Re-confirm the demo after the termination fix.** The `Kind demo` workflow passed on
+  f081bcf (run #9, the `OOMKilled` current-state fix) and on f36994d (run #10). Two runs, one kind
+  version and runner type: the earlier OOM failure was intermittent, so this is encouraging, not proof.
+- [x] **7. Claim and autoscaler evidence (slice of node, HPA and PVC).** A Pending
+  PersistentVolumeClaim (`pvc-pending`) and an HPA at its maximum that still wants more
+  (`hpa-maxed`, from the `ScalingLimited: TooManyReplicas` condition) each have a fixture-tested
+  evidence rule, a hypothesis, a runbook, a scenario and chart RBAC (read-only `persistentvolumeclaims`,
+  `autoscaling/horizontalpodautoscalers`). Fixture-tested only, not seen on a live cluster.
+- [ ] **7b. Node conditions.** `MemoryPressure`, `DiskPressure` and `PIDPressure` True on nodes that
+  host the affected pods (tag `node-pressure`), with a hypothesis, runbook and scenario. Nodes are
+  cluster-scoped, so this needs a small ClusterRole even when the chart is namespaced, and the README
+  must say so. *Done when:* fixture and scenario tests pass and the chart test pins the node rule to
+  `get`, `list`, `watch` on `nodes` only.
+- [ ] **7c. Exercise claim and autoscaler evidence in the kind demo.** Add a Pending claim (missing
+  storage class) to the demo and assert the `pvc-pending` cause in CI. *Done when:* the `demo` job
+  passes with it.
 - [x] **8. Finer-grained MCP tools.** Separate tools for pod status, events and a single Prometheus
   check, with per-tool permissions in config. *Done when:* a tool disabled in config is not listed
   and cannot be called.

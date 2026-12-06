@@ -46,6 +46,13 @@ describe("RBAC", () => {
     }
   });
 
+  it("reads claims and autoscalers, nothing more than a read", () => {
+    expect(rules.find((r) => r.resources.includes("persistentvolumeclaims"))?.apiGroups).toEqual([""]);
+    const hpa = rules.find((r) => r.resources.includes("horizontalpodautoscalers"));
+    expect(hpa?.apiGroups).toEqual(["autoscaling"]);
+    expect(hpa?.verbs).toEqual(["get", "list", "watch"]);
+  });
+
   it("grants pod logs only as a single read, and only when switched on", () => {
     const logRule = rules.find((r) => r.resources.includes("pods/log"));
     expect(logRule?.verbs).toEqual(["get"]);

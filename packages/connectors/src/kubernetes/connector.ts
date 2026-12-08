@@ -1,6 +1,6 @@
 import { redactSecrets, redactValue, type CollectOptions, type Connector, type Evidence, type InvestigationScope, type Severity } from "@kube-triage/core";
 import { looksLikeError, logPatternEvidence, type LogEntry } from "../logs.js";
-import { EventSchema, HpaSchema, PodSchema, PvcSchema, ReplicaSetSchema, type Hpa, type KubeEvent, type KubeReader, type Pod, type Pvc, type ReplicaSet } from "./reader.js";
+import { EventSchema, HpaSchema, NodeSchema, PodSchema, PvcSchema, ReplicaSetSchema, type Hpa, type KubeEvent, type KubeNode, type KubeReader, type Pod, type Pvc, type ReplicaSet } from "./reader.js";
 
 const WAITING_REASONS: Record<string, { tags: string[]; severity: Severity }> = {
   CrashLoopBackOff: { tags: ["crash-loop"], severity: "critical" },
@@ -42,13 +42,15 @@ export class KubernetesConnector implements Connector {
     // Extra context: if these cannot be listed (for example RBAC), keep the rest.
     const optional = (list: ((ns: string, signal?: AbortSignal) => Promise<unknown[]>) | undefined) =>
       list ? list(scope.namespace, options.signal).catch(() => []) : Promise.resolve([]);
-    const [rawPods, rawEvents, rawReplicaSets, rawPvcs, rawHpas] = await Promise.all([
+    const [rawPods, rawEvents, rawReplicaSets, rawPvcs, rawHpas, rawNodes] = await Promise.all([
       this.reader.listPods(scope.namespace, options.signal),
       this.reader.listEvents(scope.namespace, options.signal),
       // Ownership is extra context: if ReplicaSets cannot be listed (for example RBAC), keep the rest.
       optional(this.reader.listReplicaSets?.bind(this.reader)),
       optional(this.reader.listPersistentVolumeClaims?.bind(this.reader)),
       optional(this.reader.listHorizontalPodAutoscalers?.bind(this.reader)),
+      // Nodes are cluster-scoped and may be forbidden when RBAC is namespaced; that only drops this evidence.
+      this.reader.listNodes ? this.reader.listNodes(options.signal).catch(() => []) : Promise.resolve([]),
     ]);
     const pvcs = rawPvcs.flatMap((r) => {
       const parsed = PvcSchema.safeParse(r);
@@ -56,6 +58,10 @@ export class KubernetesConnector implements Connector {
     });
     const hpas = rawHpas.flatMap((r) => {
       const parsed = HpaSchema.safeParse(r);
+      return parsed.success ? [parsed.data] : [];
+    });
+    const nodes = rawNodes.flatMap((r) => {
+      const parsed = NodeSchema.safeParse(r);
       return parsed.success ? [parsed.data] : [];
     });
     const pods = rawPods.map((p) => PodSchema.parse(p)).filter((p) => matchesService(p.metadata.name, p.metadata.labels, scope.service));
@@ -74,6 +80,7 @@ export class KubernetesConnector implements Connector {
       ...events.flatMap((e) => eventEvidence(e, scope)),
       ...pvcs.flatMap((c) => pvcEvidence(c, scope)),
       ...hpas.flatMap((h) => hpaEvidence(h, scope)),
+      ...nodeEvidence(nodes, pods, scope),
       ...logEvidence,
     ].map((e) => redactValue(withWorkload(e, owners)));
   }
@@ -371,6 +378,32 @@ function hpaEvidence(hpa: Hpa, scope: InvestigationScope): Evidence[] {
       data: { maxReplicas: max, currentReplicas: current, desiredReplicas: desired },
     },
   ];
+}
+
+const PRESSURE_CONDITIONS = ["MemoryPressure", "DiskPressure", "PIDPressure"];
+
+/** Pressure conditions that are True on nodes hosting the pods in scope. Other nodes are not reported. */
+function nodeEvidence(nodes: KubeNode[], pods: Pod[], scope: InvestigationScope): Evidence[] {
+  const hosting = new Set(pods.flatMap((p) => (p.spec?.nodeName ? [p.spec.nodeName] : [])));
+  return nodes
+    .filter((n) => hosting.has(n.metadata.name))
+    .flatMap((node) =>
+      (node.status?.conditions ?? [])
+        .filter((c) => PRESSURE_CONDITIONS.includes(c.type) && c.status === "True")
+        // A pressure that began after the window cannot explain anything inside it.
+        .filter((c) => !c.lastTransitionTime || c.lastTransitionTime.getTime() <= Date.parse(scope.to))
+        .map((c): Evidence => ({
+          id: `kubernetes:node:${node.metadata.name}:${c.type}`,
+          source: "kubernetes",
+          kind: "k8s.node.pressure",
+          observedAt: clampTime(c.lastTransitionTime, scope),
+          severity: "warning",
+          summary: `Node ${node.metadata.name} reports ${c.type}${c.reason ? ` (${c.reason})` : ""} and hosts affected pods`,
+          subject: { kind: "Node", name: node.metadata.name },
+          tags: ["node-pressure"],
+          data: { condition: c.type, reason: c.reason },
+        })),
+    );
 }
 
 function eventTime(e: KubeEvent): Date | undefined {

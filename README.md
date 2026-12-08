@@ -215,7 +215,7 @@ sequenceDiagram
 kube-triage/
 ├── packages/
 │   ├── core/          evidence, timeline, hypothesis rules, correlation, redaction, plugins, runbooks
-│   ├── connectors/    kubernetes · prometheus · loki · github-deploys (+ scenario suite, 20 cases)
+│   ├── connectors/    kubernetes · prometheus · loki · github-deploys (+ scenario suite, 24 cases)
 │   ├── cli/           `kube-triage investigate`
 │   ├── mcp-server/    MCP over stdio, one read-only tool by default
 │   ├── api/           Fastify 5 + Drizzle + PostgreSQL, hash-chained audit log, API-key auth
@@ -244,7 +244,7 @@ kube-triage/
 | Part | What it is | State |
 | --- | --- | --- |
 | `@kube-triage/core` | Evidence, timeline, hypothesis rules, change correlation, runbooks, redaction, plugin registry | working |
-| `@kube-triage/connectors` | Kubernetes (pods, events, owning workload via ReplicaSet, Pending PVCs, HPAs at max), Prometheus (range checks, alerts), Loki (error log patterns), GitHub deployments | working |
+| `@kube-triage/connectors` | Kubernetes (pods, events, owning workload via ReplicaSet, Pending PVCs, HPAs at max, node pressure), Prometheus (range checks, alerts), Loki (error log patterns), GitHub deployments | working |
 | `@kube-triage/cli` | `kube-triage investigate` | working |
 | `@kube-triage/mcp-server` | MCP server over stdio with one read-only `investigate` tool (results include affected workloads) | working |
 | `@kube-triage/api` | Incident store on PostgreSQL, hash-chained audit log, API-key auth, affected workloads on incident detail | working |
@@ -257,7 +257,7 @@ kube-triage/
 
 - **Unit and contract tests** (fixtures, fake HTTP servers) cover core, every connector, the CLI
   and the MCP server. Every connector must pass one shared contract.
-- **A scenario suite** runs 20 realistic failures (OOM, bad image, unschedulable, failing probe, bad
+- **A scenario suite** runs 24 realistic failures (OOM, bad image, unschedulable, failing probe, bad
   deploy, a deploy after or long before the failures, sources that are down, and more) through the real
   connectors and the real engine, and checks the top likely cause, what must and must not appear, and
   that every cause cites evidence that exists. It was checked to fail when rules are broken.
@@ -460,6 +460,10 @@ helm install kube-triage deploy/helm/kube-triage \
 
 The chart never creates Secrets and refuses to render until you name them. The API's service
 account can only `get`, `list` and `watch` pods, events, deployments, replica sets, persistent volume claims and horizontal pod autoscalers, never Secrets.
+It also reads nodes (`get`, `list`, `watch`, nothing else) to report memory, disk and PID pressure on
+nodes that host the affected pods. Nodes are cluster-scoped, so when `rbac.namespaces` is set the chart
+still adds a small ClusterRole limited to nodes; set `rbac.nodes=false` to grant no cluster-scoped
+permission (node pressure evidence is then simply absent).
 Set `rbac.namespaces` to grant that in specific namespaces instead of cluster-wide. `rbac.podLogs=true` adds a single
 `pods/log` `get` rule and turns on pod log reading; it is off by default. Containers run as
 non-root with a read-only root filesystem and no capabilities. No Ingress is created.
@@ -524,7 +528,7 @@ Commits must carry an email that is verified on the GitHub account to count as c
 
 ## Roadmap
 
-See [docs/BACKLOG.md](docs/BACKLOG.md). Next: node pressure evidence (PVC and HPA evidence are in, fixture-tested only), an optional LLM summary layer that is off by default, and actions that need explicit approval and are audit-logged.
+See [docs/BACKLOG.md](docs/BACKLOG.md). Next: a kind demo check for Pending claims (PVC, HPA and node pressure evidence are in, fixture-tested only, not seen on a live cluster), an optional LLM summary layer that is off by default, and actions that need explicit approval and are audit-logged.
 
 ## License
 

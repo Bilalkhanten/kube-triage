@@ -23,6 +23,7 @@ export interface World {
   events?: unknown[];
   pvcs?: unknown[];
   hpas?: unknown[];
+  nodes?: unknown[];
   /** Metric samples by check: [pod, [[isoTime, value], ...]] */
   restarts?: Array<[string, Array<[string, number]>]>;
   throttling?: Array<[string, Array<[string, number]>]>;
@@ -108,6 +109,7 @@ export async function investigateWorld(world: World): Promise<Timeline> {
     listEvents: async () => world.events ?? [],
     listPersistentVolumeClaims: async () => world.pvcs ?? [],
     listHorizontalPodAutoscalers: async () => world.hpas ?? [],
+    listNodes: async () => world.nodes ?? [],
     readPodLog: async (r) => (world.podLogs?.[r.previous ? `${r.pod}:previous` : r.pod] ?? []).join("\n"),
   };
   return investigate(
@@ -126,10 +128,11 @@ export async function investigateWorld(world: World): Promise<Timeline> {
 
 export function pod(
   name: string,
-  over: { phase?: string; ready?: boolean; /** When it stopped being ready. */ notReadyAt?: string; containers?: unknown[]; conditions?: unknown[] } = {},
+  over: { nodeName?: string; phase?: string; ready?: boolean; /** When it stopped being ready. */ notReadyAt?: string; containers?: unknown[]; conditions?: unknown[] } = {},
 ) {
   return {
     metadata: { name, namespace: "shop", labels: { app: "checkout" } },
+    ...(over.nodeName ? { spec: { nodeName: over.nodeName } } : {}),
     status: {
       phase: over.phase ?? "Running",
       startTime: "2026-01-01T09:00:00Z",

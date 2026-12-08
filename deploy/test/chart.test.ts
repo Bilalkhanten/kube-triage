@@ -53,6 +53,18 @@ describe("RBAC", () => {
     expect(hpa?.verbs).toEqual(["get", "list", "watch"]);
   });
 
+  it("reads nodes only as get, list and watch on nodes, and nothing else cluster-scoped", () => {
+    const node = /{{- define "kube-triage\.nodeRules" -}}\n([\s\S]*?)\n{{- end -}}/.exec(helpers);
+    const nodeRules = parse(node?.[1] ?? "") as Array<{ apiGroups: string[]; resources: string[]; verbs: string[] }>;
+    expect(nodeRules).toEqual([{ apiGroups: [""], resources: ["nodes"], verbs: ["get", "list", "watch"] }]);
+    // Nodes stay out of the namespaced rule list: a Role cannot grant them.
+    expect(rules.some((r) => r.resources.includes("nodes"))).toBe(false);
+    expect(values["rbac"].nodes).toBe(true);
+    const rbac = templates.find((t) => t.name === "rbac.yaml")!.text;
+    expect(rbac).toContain('include "kube-triage.nodeRules"');
+    expect(rbac.match(/{{- if \.Values\.rbac\.nodes }}/g)?.length).toBe(2);
+  });
+
   it("grants pod logs only as a single read, and only when switched on", () => {
     const logRule = rules.find((r) => r.resources.includes("pods/log"));
     expect(logRule?.verbs).toEqual(["get"]);

@@ -51,6 +51,10 @@ export function createKubeReader(options: KubeClientOptions = {}): KubeReader {
       const res = await autoscaling.listNamespacedHorizontalPodAutoscaler({ namespace });
       return res.items;
     },
+    async listNodes() {
+      const res = await core.listNode();
+      return res.items;
+    },
     async listEvents(namespace) {
       const res = await core.listNamespacedEvent({ namespace });
       return res.items;

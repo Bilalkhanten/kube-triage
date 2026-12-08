@@ -94,11 +94,12 @@ test in CI does that.
   (`hpa-maxed`, from the `ScalingLimited: TooManyReplicas` condition) each have a fixture-tested
   evidence rule, a hypothesis, a runbook, a scenario and chart RBAC (read-only `persistentvolumeclaims`,
   `autoscaling/horizontalpodautoscalers`). Fixture-tested only, not seen on a live cluster.
-- [ ] **7b. Node conditions.** `MemoryPressure`, `DiskPressure` and `PIDPressure` True on nodes that
-  host the affected pods (tag `node-pressure`), with a hypothesis, runbook and scenario. Nodes are
-  cluster-scoped, so this needs a small ClusterRole even when the chart is namespaced, and the README
-  must say so. *Done when:* fixture and scenario tests pass and the chart test pins the node rule to
-  `get`, `list`, `watch` on `nodes` only.
+- [x] **7b. Node conditions.** `MemoryPressure`, `DiskPressure` and `PIDPressure` True on nodes that
+  host the in-scope pods become `node-pressure` evidence, with a hypothesis, runbook and two scenarios
+  (blamed when the node hosts the pods, not blamed otherwise). Nodes are cluster-scoped, so the chart
+  adds a nodes-only read rule (in the ClusterRole, or its own ClusterRole when `rbac.namespaces` is
+  set; `rbac.nodes=false` turns it off), pinned to `get`, `list`, `watch` by a chart test. A forbidden
+  node list only drops this evidence. Fixture-tested only, not seen on a live cluster.
 - [ ] **7c. Exercise claim and autoscaler evidence in the kind demo.** Add a Pending claim (missing
   storage class) to the demo and assert the `pvc-pending` cause in CI. *Done when:* the `demo` job
   passes with it.

@@ -36,6 +36,7 @@ export const PodSchema = z.object({
     ownerReferences: OwnerReferences,
     labels: z.record(z.string(), z.string()).nullish().transform(nullToUndefined),
   }),
+  spec: z.object({ nodeName: optString }).nullish().transform(nullToUndefined),
   status: z
     .object({
       phase: optString,
@@ -81,6 +82,20 @@ export const PvcSchema = z.object({
   status: z.object({ phase: optString }).nullish().transform(nullToUndefined),
 });
 export type Pvc = z.infer<typeof PvcSchema>;
+
+export const NodeSchema = z.object({
+  metadata: z.object({ name: z.string() }),
+  status: z
+    .object({
+      conditions: z
+        .array(z.object({ type: z.string(), status: z.string(), reason: optString, message: optString, lastTransitionTime: optTime }))
+        .nullish()
+        .transform(nullToUndefined),
+    })
+    .nullish()
+    .transform(nullToUndefined),
+});
+export type KubeNode = z.infer<typeof NodeSchema>;
 
 export const HpaSchema = z.object({
   metadata: z.object({ name: z.string(), labels: z.record(z.string(), z.string()).nullish().transform(nullToUndefined) }),
@@ -137,6 +152,8 @@ export interface KubeReader {
   listPersistentVolumeClaims?(namespace: string, signal?: AbortSignal): Promise<unknown[]>;
   /** Optional: HorizontalPodAutoscalers, to spot autoscalers stuck at their maximum. */
   listHorizontalPodAutoscalers?(namespace: string, signal?: AbortSignal): Promise<unknown[]>;
+  /** Optional: Nodes (cluster-scoped), to spot pressure conditions on nodes hosting the pods. */
+  listNodes?(signal?: AbortSignal): Promise<unknown[]>;
   /**
    * Reads recent log lines, each prefixed with an RFC 3339 timestamp. Optional: it needs the extra
    * `pods/log` permission, so it is only wired up when pod logs are switched on.

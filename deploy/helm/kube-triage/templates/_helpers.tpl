@@ -50,3 +50,14 @@ resources, and never Secrets. A test in the repository fails if a write verb or 
   verbs: ["get"]
 {{- end }}
 {{- end -}}
+
+{{/*
+Nodes are cluster-scoped, so they can never be granted by a namespaced Role. This is the whole
+node permission: read-only, on nodes only. Included in the ClusterRole, or as its own ClusterRole
+when rbac.namespaces is set. Switch off with rbac.nodes=false.
+*/}}
+{{- define "kube-triage.nodeRules" -}}
+- apiGroups: [""]
+  resources: ["nodes"]
+  verbs: ["get", "list", "watch"]
+{{- end -}}

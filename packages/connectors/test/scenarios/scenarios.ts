@@ -134,6 +134,22 @@ export const SCENARIOS: Scenario[] = [
     top: "hpa-maxed",
   },
   {
+    name: "node under memory pressure hosting the pods",
+    world: {
+      pods: [pod("checkout-abc", { nodeName: "node-1" })],
+      nodes: [{ metadata: { name: "node-1" }, status: { conditions: [{ type: "MemoryPressure", status: "True", reason: "KubeletHasInsufficientMemory", lastTransitionTime: "2026-01-01T10:18:00Z" }] } }],
+    },
+    top: "node-pressure",
+  },
+  {
+    name: "pressure on a node that hosts none of the pods is not blamed",
+    world: {
+      pods: [pod("checkout-abc", { nodeName: "node-1" })],
+      nodes: [{ metadata: { name: "node-2" }, status: { conditions: [{ type: "DiskPressure", status: "True" }] } }],
+    },
+    top: "none",
+  },
+  {
     name: "bad deploy: crash loop begins minutes after a recorded deployment",
     world: {
       deployments: [{ id: 7, sha: "c0ffee1234567890", at: "2026-01-01T10:15:00Z" }],

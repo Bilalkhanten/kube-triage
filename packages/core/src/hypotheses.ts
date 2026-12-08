@@ -112,6 +112,16 @@ const RULES: Rule[] = [
     ],
   },
   {
+    id: "node-pressure",
+    tags: ["node-pressure"],
+    title: "A node hosting the pods is under resource pressure",
+    rationale: "The node reports memory, disk or PID pressure, so pods on it may be evicted or throttled.",
+    checks: [
+      "Describe the node and compare its conditions with when the problem began.",
+      "Check what is using the resource on the node and whether pods without requests are crowding it.",
+    ],
+  },
+  {
     id: "eviction",
     tags: ["evicted"],
     title: "Pod was evicted from its node",

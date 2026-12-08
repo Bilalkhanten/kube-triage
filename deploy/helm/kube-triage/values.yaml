@@ -55,6 +55,10 @@ rbac:
   # it adds the pods/log "get" permission, and logs can hold sensitive data (secrets are redacted,
   # but treat the incident store as sensitive if you turn this on).
   podLogs: false
+  # Read nodes (get, list, watch) to report memory, disk and PID pressure on the nodes that host the
+  # affected pods. Nodes are cluster-scoped, so with `namespaces` set this still adds a small
+  # ClusterRole limited to nodes. Set false to avoid any cluster-scoped permission in that mode.
+  nodes: true
   # Empty: one read-only ClusterRole covers every namespace.
   # Listed: a read-only Role in each named namespace instead, so the API can only see those.
   namespaces: []

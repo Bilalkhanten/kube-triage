@@ -11,6 +11,9 @@ export const EXPECTED = [
 /** Pod log reading (KUBE_TRIAGE_POD_LOGS=1): the app whose log line explains its crash, and that line. */
 export const LOG_EXPECTED = { app: "crashlog", message: "payment backend unreachable", secret: "demo-not-a-real-secret" };
 
+/** A claim that can never bind (missing storage class): the cause and the evidence about that claim. */
+export const CLAIM_EXPECTED = { name: "orders-data", cause: "pvc-pending", kind: "k8s.pvc.pending" };
+
 /** @returns {string[]} human-readable failures; empty when the timeline is as expected. */
 export function checkTimeline(timeline) {
   const failures = [];
@@ -28,6 +31,12 @@ export function checkTimeline(timeline) {
     if (!cited.some((e) => e.subject?.name?.startsWith(`${app}-`))) {
       failures.push(`likely cause "${cause}" does not cite evidence about a pod of ${app}`);
     }
+  }
+  const claim = hypotheses.find((x) => x.id === CLAIM_EXPECTED.cause);
+  if (!claim) {
+    failures.push(`missing likely cause "${CLAIM_EXPECTED.cause}" (for claim ${CLAIM_EXPECTED.name})`);
+  } else if (!entries.some((e) => claim.evidenceIds.includes(e.id) && e.kind === CLAIM_EXPECTED.kind && e.subject?.name === CLAIM_EXPECTED.name)) {
+    failures.push(`likely cause "${CLAIM_EXPECTED.cause}" does not cite the pending claim ${CLAIM_EXPECTED.name}`);
   }
   for (const h of hypotheses) {
     if (h.evidenceIds.some((id) => !ids.has(id))) failures.push(`likely cause "${h.id}" cites evidence that is not in the timeline`);
@@ -55,5 +64,5 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     console.error(`Demo assertions failed:\n${failures.map((f) => `  - ${f}`).join("\n")}`);
     process.exit(1);
   }
-  console.log(`Demo assertions passed (${EXPECTED.length} expected causes and the pod log evidence found).`);
+  console.log(`Demo assertions passed (${EXPECTED.length + 1} expected causes and the pod log evidence found).`);
 }

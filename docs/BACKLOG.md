@@ -100,9 +100,13 @@ test in CI does that.
   adds a nodes-only read rule (in the ClusterRole, or its own ClusterRole when `rbac.namespaces` is
   set; `rbac.nodes=false` turns it off), pinned to `get`, `list`, `watch` by a chart test. A forbidden
   node list only drops this evidence. Fixture-tested only, not seen on a live cluster.
-- [ ] **7c. Exercise claim and autoscaler evidence in the kind demo.** Add a Pending claim (missing
-  storage class) to the demo and assert the `pvc-pending` cause in CI. *Done when:* the `demo` job
-  passes with it.
+- [x] **7c. Exercise claim evidence in the kind demo (written).** The demo has a Pending claim
+  (`orders-data`, storage class that does not exist) and `demo/assert-timeline.mjs` requires the
+  `pvc-pending` cause citing `k8s.pvc.pending` evidence about that claim. Static tests cover the
+  assertion and the manifest. Not run on a cluster yet: this run had no kind.
+- [ ] **7d. Confirm the claim assertion in CI.** Push, read the `Kind demo` run, and fix whatever
+  the cluster shows. *Done when:* the `demo` job passes with the `pvc-pending` check, and README
+  says Pending-claim evidence was verified on kind (with the run count and limits stated).
 - [x] **8. Finer-grained MCP tools.** Separate tools for pod status, events and a single Prometheus
   check, with per-tool permissions in config. *Done when:* a tool disabled in config is not listed
   and cannot be called.

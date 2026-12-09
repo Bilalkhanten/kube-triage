@@ -251,7 +251,7 @@ kube-triage/
 | `@kube-triage/web` | Read-only dashboard: incident list, causes, affected workloads and timeline | working |
 | `runbooks/` | Eleven Markdown runbooks, one or more per likely cause | working |
 | `deploy/` | Dockerfiles and a Helm chart with read-only RBAC | written, see below |
-| `demo/` | kind cluster, Prometheus, kube-state-metrics and three broken apps, plus a CI job that investigates them | working in CI (see below) |
+| `demo/` | kind cluster, Prometheus, kube-state-metrics, three broken apps, a log app and a Pending claim, plus a CI job that investigates them | working in CI (see below) |
 
 ### What has and has not been verified
 
@@ -528,7 +528,7 @@ Commits must carry an email that is verified on the GitHub account to count as c
 
 ## Roadmap
 
-See [docs/BACKLOG.md](docs/BACKLOG.md). Next: a kind demo check for Pending claims (PVC, HPA and node pressure evidence are in, fixture-tested only, not seen on a live cluster), an optional LLM summary layer that is off by default, and actions that need explicit approval and are audit-logged.
+See [docs/BACKLOG.md](docs/BACKLOG.md). Next: confirming the kind demo's new Pending-claim check in CI (the check is written but has not run; PVC, HPA and node pressure evidence are otherwise fixture-tested only), an optional LLM summary layer that is off by default, and actions that need explicit approval and are audit-logged.
 
 ## License
 

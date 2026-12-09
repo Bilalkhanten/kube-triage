@@ -97,3 +97,17 @@ spec:
           command: ["sh", "-c", "echo 'ERROR payment backend unreachable token=demo-not-a-real-secret-0123456789'; sleep 2; exit 1"]
           resources:
             requests: { memory: 16Mi, cpu: 10m }
+---
+# A claim that can never bind: its storage class does not exist, so it stays Pending. Used to check
+# the Pending claim evidence live. No pod mounts it; the claim alone is the incident.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: orders-data
+  namespace: demo
+  labels: { app: orders }
+spec:
+  storageClassName: kube-triage-demo-missing
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests: { storage: 1Gi }

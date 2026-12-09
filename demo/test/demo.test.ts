@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { parseAllDocuments } from "yaml";
-import { EXPECTED, LOG_EXPECTED, checkTimeline } from "../assert-timeline.mjs";
+import { CLAIM_EXPECTED, EXPECTED, LOG_EXPECTED, checkTimeline } from "../assert-timeline.mjs";
 
 /**
  * Static checks on the demo. They run without a cluster. The real verification is the `demo` job
@@ -14,13 +14,15 @@ const root = join(dir, "..");
 const docs = (file: string) =>
   parseAllDocuments(readFileSync(join(dir, "manifests", file), "utf8")).map((d) => d.toJS() as Record<string, any>);
 
-function timelineFor(causes: string[], sources = ["kubernetes", "prometheus"], withLog = true, withWorkload = true) {
+function timelineFor(causes: string[], sources = ["kubernetes", "prometheus"], withLog = true, withWorkload = true, withClaim = true) {
   const entries = [
     ...EXPECTED.map(({ app }, i) => ({ id: `e${i}`, source: sources[0], subject: { kind: "Pod", name: `${app}-abc-xyz` } })),
     ...(withLog ? [{ id: "l0", source: "kubernetes", kind: "k8s.pod.log-pattern", summary: `Log errors in ${LOG_EXPECTED.app}-abc-xyz: ERROR ${LOG_EXPECTED.message} token=[REDACTED]`, subject: { kind: "Pod", name: `${LOG_EXPECTED.app}-abc-xyz` }, ...(withWorkload ? { workload: { kind: "Deployment", name: LOG_EXPECTED.app } } : {}) }] : []),
+    ...(withClaim ? [{ id: "c0", source: "kubernetes", kind: CLAIM_EXPECTED.kind, subject: { kind: "PersistentVolumeClaim", name: CLAIM_EXPECTED.name } }] : []),
     ...sources.slice(1).map((source, i) => ({ id: `p${i}`, source, subject: { kind: "Pod", name: "oom-abc-xyz" } })),
   ];
   const hypotheses = EXPECTED.filter((x) => causes.includes(x.cause)).map(({ cause }) => ({ id: cause, evidenceIds: [`e${EXPECTED.findIndex((x) => x.cause === cause)}`] }));
+  if (withClaim) hypotheses.push({ id: CLAIM_EXPECTED.cause, evidenceIds: ["c0"] });
   return { entries, hypotheses, errors: [] as { source: string; message: string }[] };
 }
 
@@ -66,6 +68,13 @@ describe("demo assertions", () => {
     expect(checkTimeline(timelineFor(all, ["kubernetes", "prometheus"], true, false)).join("\n")).toContain("grouped under Deployment/crashlog");
   });
 
+  it("requires the Pending claim cause and that it cites the claim itself", () => {
+    expect(checkTimeline(timelineFor(all, ["kubernetes", "prometheus"], true, true, false)).join("\n")).toContain('missing likely cause "pvc-pending"');
+    const t = timelineFor(all);
+    t.hypotheses.find((h) => h.id === "pvc-pending")!.evidenceIds = ["e0"];
+    expect(checkTimeline(t).join("\n")).toContain("does not cite the pending claim orders-data");
+  });
+
   it("does not throw on garbage input", () => {
     expect(checkTimeline(null).length).toBeGreaterThan(0);
   });
@@ -78,6 +87,14 @@ describe("demo manifests", () => {
   it("defines one Deployment per expected broken app plus the log app, in the demo namespace", () => {
     const names = docs("apps.yaml").filter((d) => d["kind"] === "Deployment").map((d) => `${d["metadata"].namespace}/${d["metadata"].name}`);
     expect(names.sort()).toEqual([...EXPECTED.map((x) => x.app), LOG_EXPECTED.app].map((a) => `demo/${a}`).sort());
+  });
+
+  it("defines a claim with a storage class that does not exist, so it stays Pending", () => {
+    const claim = docs("apps.yaml").find((d) => d["kind"] === "PersistentVolumeClaim")!;
+    expect(claim["metadata"]).toMatchObject({ name: CLAIM_EXPECTED.name, namespace: "demo" });
+    expect(claim["spec"].storageClassName).toBe("kube-triage-demo-missing");
+    const kinds = docs("monitoring.yaml").filter(Boolean).filter((d) => d["kind"] === "StorageClass");
+    expect(kinds).toEqual([]);
   });
 
   it("pins every image to an explicit non-latest tag", () => {

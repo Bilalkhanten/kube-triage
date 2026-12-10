@@ -27,10 +27,14 @@ jobs:
         run: helm lint deploy/helm/kube-triage -f deploy/helm/kube-triage/ci/lint-values.yaml
       - name: Render with the CI values
         run: helm template kt deploy/helm/kube-triage -f deploy/helm/kube-triage/ci/lint-values.yaml > /dev/null
-      - name: Namespaced RBAC renders one Role per namespace and no ClusterRole
+      - name: Namespaced RBAC renders one Role per namespace and only a nodes-only ClusterRole
         run: |
-          out=$(helm template kt deploy/helm/kube-triage -f deploy/helm/kube-triage/ci/lint-values.yaml --set 'rbac.namespaces={shop,payments}')
+          base=(helm template kt deploy/helm/kube-triage -f deploy/helm/kube-triage/ci/lint-values.yaml --set 'rbac.namespaces={shop,payments}')
+          out=$("${base[@]}")
           test "$(echo "$out" | grep -c '^kind: Role$')" = "2"
+          test "$(echo "$out" | grep -c '^kind: ClusterRole$')" = "1"
+          echo "$out" | grep -q 'read-nodes'
+          out=$("${base[@]}" --set rbac.nodes=false)
           if echo "$out" | grep -q 'kind: ClusterRole'; then echo "unexpected ClusterRole"; exit 1; fi
       - name: Pod logs permission appears only when switched on
         run: |

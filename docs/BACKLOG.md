@@ -104,9 +104,12 @@ test in CI does that.
   (`orders-data`, storage class that does not exist) and `demo/assert-timeline.mjs` requires the
   `pvc-pending` cause citing `k8s.pvc.pending` evidence about that claim. Static tests cover the
   assertion and the manifest. Not run on a cluster yet: this run had no kind.
-- [ ] **7d. Confirm the claim assertion in CI.** Push, read the `Kind demo` run, and fix whatever
-  the cluster shows. *Done when:* the `demo` job passes with the `pvc-pending` check, and README
-  says Pending-claim evidence was verified on kind (with the run count and limits stated).
+- [x] **7d. Confirm the claim assertion in CI.** The `Kind demo` workflow passed on 98906e8 (run
+  #13) with the `pvc-pending` check, so README says Pending-claim evidence was verified on kind (one
+  run only). The same push exposed a stale `Helm chart` workflow step (it still expected no
+  ClusterRole when `rbac.namespaces` is set, which item 7b deliberately changed); the step now
+  expects exactly the nodes-only ClusterRole, and none with `rbac.nodes=false`. Not run locally (no
+  helm in this container); confirm the `Helm chart` workflow is green on the next push.
 - [x] **8. Finer-grained MCP tools.** Separate tools for pod status, events and a single Prometheus
   check, with per-tool permissions in config. *Done when:* a tool disabled in config is not listed
   and cannot be called.

@@ -292,6 +292,10 @@ kube-triage/
   terminated state and an older error exit in `lastState`, and the connector read only `lastState`. It
   now reports both; that fix is covered by a unit test, and the `demo` job has since passed twice with it
   (runs #9 and #10), which is encouraging for an intermittent failure but a small sample.
+  Pending-claim evidence is asserted live as well: the demo's `orders-data` claim (storage class that
+  does not exist) must yield the `pvc-pending` cause citing `k8s.pvc.pending` evidence about that claim,
+  and the `Kind demo` workflow passed with it on 98906e8 (run #13), one run only. HPA-at-max and node
+  pressure evidence are still fixture-tested only.
 - **Verified against a real Loki and the real GitHub API, in CI:** the `live-services` job (`live/`)
   pushes lines to a digest-pinned Loki 3.4.2, reads them back through the Loki connector and asserts
   per-pod grouping, secret redaction and service scoping; it also lists deployments of a public
@@ -528,7 +532,7 @@ Commits must carry an email that is verified on the GitHub account to count as c
 
 ## Roadmap
 
-See [docs/BACKLOG.md](docs/BACKLOG.md). Next: confirming the kind demo's new Pending-claim check in CI (the check is written but has not run; PVC, HPA and node pressure evidence are otherwise fixture-tested only), an optional LLM summary layer that is off by default, and actions that need explicit approval and are audit-logged.
+See [docs/BACKLOG.md](docs/BACKLOG.md). Next: releases (changesets and a provenance publish workflow), OpenTelemetry self-observability, chart extras, an optional LLM summary layer that is off by default, and actions that need explicit approval and are audit-logged.
 
 ## License
 

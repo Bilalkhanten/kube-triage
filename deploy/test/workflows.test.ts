@@ -12,7 +12,7 @@ const load = (f: string) => parse(readFileSync(join(dir, f), "utf8")) as any;
 
 describe("workflows", () => {
   it("has one workflow per area", () => {
-    expect(files.sort()).toEqual(["chart.yml", "ci.yml", "demo.yml", "e2e.yml", "images.yml", "live.yml"]);
+    expect(files.sort()).toEqual(["chart.yml", "ci.yml", "demo.yml", "e2e.yml", "images.yml", "live.yml", "release.yml"]);
   });
 
   for (const f of files) {

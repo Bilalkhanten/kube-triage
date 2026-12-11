@@ -532,7 +532,7 @@ Commits must carry an email that is verified on the GitHub account to count as c
 
 ## Roadmap
 
-See [docs/BACKLOG.md](docs/BACKLOG.md). Next: releases (changesets and a provenance publish workflow), OpenTelemetry self-observability, chart extras, an optional LLM summary layer that is off by default, and actions that need explicit approval and are audit-logged.
+See [docs/BACKLOG.md](docs/BACKLOG.md). Releases are set up with changesets and a manual provenance publish workflow ([docs/RELEASING.md](docs/RELEASING.md)); nothing has been published yet and the publish job has never run. Next: OpenTelemetry self-observability, chart extras, an optional LLM summary layer that is off by default, and actions that need explicit approval and are audit-logged.
 
 ## License
 

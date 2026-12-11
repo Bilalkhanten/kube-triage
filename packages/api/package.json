@@ -29,5 +29,14 @@
   },
   "devDependencies": {
     "@types/pg": "^8.23.1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Bilalkhanten/kube-triage.git",
+    "directory": "packages/api"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   }
 }

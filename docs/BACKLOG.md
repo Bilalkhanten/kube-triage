@@ -118,8 +118,17 @@ test in CI does that.
 
 ## Release and operations
 
-- [ ] **10. Releases.** Changesets for versioning and an npm publish workflow with provenance
-  (SHA-pinned actions, least-privilege token). *Done when:* a dry-run release workflow passes.
+- [x] **10. Releases (written).** Changesets (`.changeset/`), publish metadata (repository, public
+  access, provenance) on the five library and binary packages, and `release.yml`: a dry-run job on
+  every push and pull request (`pnpm publish --dry-run` for every public package, no secrets), and a
+  manual publish job restricted to `main`, behind the `npm-release` environment, with
+  `id-token: write` and the npm token exposed to that one step. Static tests cover all of it;
+  `docs/RELEASING.md` explains the flow. The publish job has never run.
+- [ ] **10b. Confirm the release dry run in CI and do the first publish.** *Done when:* the
+  `Release` workflow's dry-run job passes in CI (read the run and fix what it shows), and, after the
+  owner creates the `npm-release` environment, `NPM_TOKEN` secret and `@kube-triage` npm scope, a
+  manual publish succeeds with provenance visible on npm. The second half needs the owner, so a run
+  without those should only do the first half and record the result here.
 - [ ] **11. Self-observability.** OpenTelemetry traces around each connector call and the
   investigation, off by default. *Done when:* tests assert spans and that no secret appears in
   span attributes.

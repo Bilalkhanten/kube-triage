@@ -16,5 +16,14 @@
     "zod": "^4.6.7"
   },
   "license": "MIT",
-  "author": "Bilal Khan"
+  "author": "Bilal Khan",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Bilalkhanten/kube-triage.git",
+    "directory": "packages/core"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
 }

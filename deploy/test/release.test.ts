@@ -49,13 +49,25 @@ describe("package metadata", () => {
       expect(pkg.files.some((f: string) => /src|test/.test(f))).toBe(false);
     });
   }
-  it("packs without tests or sources (needs a prior build)", () => {
-    if (!existsSync(join(root, "packages/core/dist"))) return;
-    const out = execFileSync("pnpm", ["pack", "--dry-run", "--json"], { cwd: join(root, "packages/cli"), encoding: "utf8" });
-    const files: string[] = JSON.parse(out.slice(out.indexOf("{"))).files.map((f: any) => f.path);
-    expect(files).toContain("package.json");
-    expect(files.filter((f) => !/^(dist\/|package\.json$|README|LICENSE)/i.test(f))).toEqual([]);
-    expect(files.some((f) => f.endsWith(".test.js"))).toBe(false);
+  for (const { dir, pkg } of publishable) {
+    it(`${pkg.name} carries the MIT licence text and a README that names it`, () => {
+      const licence = readFileSync(join(root, `packages/${dir}/LICENSE`), "utf8");
+      expect(licence).toBe(readFileSync(join(root, "LICENSE"), "utf8"));
+      const readme = readFileSync(join(root, `packages/${dir}/README.md`), "utf8");
+      expect(readme.split("\n")[0]).toBe(`# ${pkg.name}`);
+      expect(readme).toContain("github.com/Bilalkhanten/kube-triage");
+    });
+  }
+  it("packs only built output, the licence and the readme (needs a prior build)", () => {
+    for (const { dir, pkg } of publishable) {
+      if (!existsSync(join(root, `packages/${dir}/dist`))) continue;
+      const out = execFileSync("pnpm", ["pack", "--dry-run", "--json"], { cwd: join(root, `packages/${dir}`), encoding: "utf8" });
+      const files: string[] = JSON.parse(out.slice(out.indexOf("{"))).files.map((f: any) => f.path);
+      expect(files, pkg.name).toEqual(expect.arrayContaining(["package.json", "LICENSE", "README.md"]));
+      const allowed = dir === "api" ? /^(dist\/|migrations\/|package\.json$|README\.md$|LICENSE$)/ : /^(dist\/|package\.json$|README\.md$|LICENSE$)/;
+      expect(files.filter((f) => !allowed.test(f)), pkg.name).toEqual([]);
+      expect(files.some((f) => /\.test\.js$/.test(f)), pkg.name).toBe(false);
+    }
   });
 });
 

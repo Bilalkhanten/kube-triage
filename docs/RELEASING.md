@@ -26,5 +26,6 @@ the generated file in `.changeset/`.
 ## Status
 
 The dry-run job (`pnpm publish --dry-run` for every public package) runs on every push and pull
-request. The publish job has never run: no token or environment exists yet, so nothing has been
+request and has passed in CI for all five packages; each tarball holds `dist/` (plus `migrations/`
+for the API), `package.json`, `LICENSE` and `README.md`. The publish job has never run: no token or environment exists yet, so nothing has been
 published and provenance has not been verified on the registry.

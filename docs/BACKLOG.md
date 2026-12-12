@@ -124,11 +124,16 @@ test in CI does that.
   manual publish job restricted to `main`, behind the `npm-release` environment, with
   `id-token: write` and the npm token exposed to that one step. Static tests cover all of it;
   `docs/RELEASING.md` explains the flow. The publish job has never run.
-- [ ] **10b. Confirm the release dry run in CI and do the first publish.** *Done when:* the
-  `Release` workflow's dry-run job passes in CI (read the run and fix what it shows), and, after the
-  owner creates the `npm-release` environment, `NPM_TOKEN` secret and `@kube-triage` npm scope, a
-  manual publish succeeds with provenance visible on npm. The second half needs the owner, so a run
-  without those should only do the first half and record the result here.
+- [x] **10b. Confirm the release dry run in CI.** The `Release` workflow's `dry-run` job passed on
+  58a8d1f (run #1): build, then `publish --dry-run` packed all five public packages (the publish job
+  was skipped, as designed). Reading the tarballs found that none shipped a LICENSE or README despite
+  `"license": "MIT"`, so each package now has the MIT text and a short README, and the release test
+  checks both are present and that every package packs only `dist/` (plus `migrations/` for the API),
+  the licence, the readme and `package.json`.
+- [ ] **10c. First publish (needs the owner).** *Done when:* after the owner creates the `npm-release`
+  environment, the `NPM_TOKEN` secret and the `@kube-triage` npm scope, and a changeset bumps the
+  packages off `0.0.0`, a manual run of the `Release` workflow from `main` publishes with provenance
+  visible on npm. A scheduled run without those must not attempt it.
 - [ ] **11. Self-observability.** OpenTelemetry traces around each connector call and the
   investigation, off by default. *Done when:* tests assert spans and that no secret appears in
   span attributes.

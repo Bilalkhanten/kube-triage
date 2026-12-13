@@ -134,9 +134,18 @@ test in CI does that.
   environment, the `NPM_TOKEN` secret and the `@kube-triage` npm scope, and a changeset bumps the
   packages off `0.0.0`, a manual run of the `Release` workflow from `main` publishes with provenance
   visible on npm. A scheduled run without those must not attempt it.
-- [ ] **11. Self-observability.** OpenTelemetry traces around each connector call and the
-  investigation, off by default. *Done when:* tests assert spans and that no secret appears in
-  span attributes.
+- [x] **11. Self-observability: tracing seam in core.** `Tracer`/`TraceSpan` interfaces and a
+  no-op default in `@kube-triage/core` (no new dependency), `investigate` takes an optional `tracer`
+  and records one `kube-triage.investigate` span plus one `kube-triage.connector.collect` span per
+  connector (scope namespace and service, connector name, evidence and error counts). Every string
+  attribute and error message is redacted and capped before it reaches the tracer, and a tracer that
+  throws never affects the investigation. Unit-tested with a recording tracer, including a secret in
+  a connector error. Nothing exports spans yet.
+- [ ] **11b. OpenTelemetry export, off by default.** An adapter from `Tracer` to
+  `@opentelemetry/api` and an OTLP exporter, enabled only when `OTEL_EXPORTER_OTLP_ENDPOINT` (or a
+  kube-triage flag) is set, wired into the CLI, MCP server and API. *Done when:* tests use an
+  in-memory span exporter to show spans are produced when enabled, none when disabled, and no secret
+  appears in any exported attribute; the README documents the setting.
 - [x] **12. API hardening.** Per-key rate limit, a cap on concurrent investigations, a retention
   policy for old incidents, and an endpoint that exports the latest audit hash so it can be anchored
   outside the database. *Done when:* each has an integration test against PostgreSQL.

@@ -1,6 +1,7 @@
 import { Command, CommanderError, InvalidArgumentError } from "commander";
 import { PluginRegistry, investigate, loadPluginModule, loadRunbooks, parseDuration, runbookRefs, type Connector, type Timeline } from "@kube-triage/core";
 import { createDefaultRegistry } from "@kube-triage/connectors";
+import { createTelemetry } from "@kube-triage/otel";
 import { renderTimeline } from "./render.js";
 
 export interface InvestigateOptions {
@@ -116,8 +117,11 @@ export function createProgram(deps: ProgramDeps): Command {
         );
       }
 
+      const telemetry = createTelemetry(deps.env, { serviceName: "kube-triage-cli" });
       const now = deps.now();
-      const timeline: Timeline = await investigate(
+      let timeline: Timeline;
+      try {
+        timeline = await investigate(
         {
           namespace: options.namespace,
           ...(options.service ? { service: options.service } : {}),
@@ -125,8 +129,11 @@ export function createProgram(deps: ProgramDeps): Command {
           to: now.toISOString(),
         },
         connectors,
-        { now },
-      );
+        { now, tracer: telemetry.tracer },
+        );
+      } finally {
+        await telemetry.shutdown();
+      }
 
       const runbooks = options.runbooks ? await loadRunbooks(options.runbooks) : [];
       if (options.json) {

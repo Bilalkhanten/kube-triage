@@ -1,6 +1,6 @@
 # Releasing
 
-Packages published to npm: `@kube-triage/core`, `connectors`, `cli`, `mcp-server` and `api`. The
+Packages published to npm: `@kube-triage/core`, `connectors`, `cli`, `mcp-server`, `otel` and `api`. The
 dashboard (`@kube-triage/web`) is private and is shipped as an image.
 
 ## Day to day
@@ -26,6 +26,6 @@ the generated file in `.changeset/`.
 ## Status
 
 The dry-run job (`pnpm publish --dry-run` for every public package) runs on every push and pull
-request and has passed in CI for all five packages; each tarball holds `dist/` (plus `migrations/`
+request and has passed in CI for the five packages that existed then (`otel` is new and unverified by a CI run); each tarball holds `dist/` (plus `migrations/`
 for the API), `package.json`, `LICENSE` and `README.md`. The publish job has never run: no token or environment exists yet, so nothing has been
 published and provenance has not been verified on the registry.

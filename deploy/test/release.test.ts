@@ -26,13 +26,14 @@ describe("changesets", () => {
 });
 
 describe("package metadata", () => {
-  it("publishes the five libraries and binaries, and keeps the dashboard private", () => {
+  it("publishes the six libraries and binaries, and keeps the dashboard private", () => {
     expect(publishable.map((p) => p.pkg.name).sort()).toEqual([
       "@kube-triage/api",
       "@kube-triage/cli",
       "@kube-triage/connectors",
       "@kube-triage/core",
       "@kube-triage/mcp-server",
+      "@kube-triage/otel",
     ]);
     expect(packages.find((p) => p.dir === "web")?.pkg.private).toBe(true);
   });

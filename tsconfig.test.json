@@ -18,6 +18,9 @@
       "@kube-triage/mcp-server": [
         "./packages/mcp-server/src/index.ts"
       ],
+      "@kube-triage/otel": [
+        "./packages/otel/src/index.ts"
+      ],
       "@kube-triage/api": [
         "./packages/api/src/index.ts"
       ]

@@ -218,6 +218,7 @@ kube-triage/
 │   ├── connectors/    kubernetes · prometheus · loki · github-deploys (+ scenario suite, 24 cases)
 │   ├── cli/           `kube-triage investigate`
 │   ├── mcp-server/    MCP over stdio, one read-only tool by default
+│   ├── otel/          optional OpenTelemetry export of tracing spans (off by default)
 │   ├── api/           Fastify 5 + Drizzle + PostgreSQL, hash-chained audit log, API-key auth
 │   └── web/           Next.js 16 dashboard (+ Playwright e2e)
 ├── runbooks/          11 Markdown runbooks, one or more per likely cause
@@ -247,6 +248,7 @@ kube-triage/
 | `@kube-triage/connectors` | Kubernetes (pods, events, owning workload via ReplicaSet, Pending PVCs, HPAs at max, node pressure), Prometheus (range checks, alerts), Loki (error log patterns), GitHub deployments | working |
 | `@kube-triage/cli` | `kube-triage investigate` | working |
 | `@kube-triage/mcp-server` | MCP server over stdio with one read-only `investigate` tool (results include affected workloads) | working |
+| `@kube-triage/otel` | Optional OpenTelemetry (OTLP/HTTP) export of the tracing spans, off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set; used by the CLI and MCP server | working in tests with an in-memory exporter; never sent to a real collector yet; not in the API yet |
 | `@kube-triage/api` | Incident store on PostgreSQL, hash-chained audit log, API-key auth, affected workloads on incident detail | working |
 | `@kube-triage/web` | Read-only dashboard: incident list, causes, affected workloads and timeline | working |
 | `runbooks/` | Eleven Markdown runbooks, one or more per likely cause | working |
@@ -351,6 +353,12 @@ Credentials are only ever read from the environment, never from arguments or too
 | `github-deploys` | `GITHUB_DEPLOYS_REPO` (`owner/name`), `GITHUB_TOKEN`, `GITHUB_DEPLOYS_ENVIRONMENT`, `GITHUB_API_URL` |
 
 `KUBE_TRIAGE_DISABLE=loki,github-deploys` skips connectors by name. `KUBE_TRIAGE_RUNBOOKS=<dir>` sets the runbook directory.
+
+**Tracing** is off by default. Set `OTEL_EXPORTER_OTLP_ENDPOINT` (or `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`) and the CLI and
+the MCP server export one `kube-triage.investigate` span plus one `kube-triage.connector.collect` span per connector over
+OTLP/HTTP (standard `OTEL_*` variables apply; `OTEL_SDK_DISABLED=true` turns it off). Spans carry the scope, connector
+names and counts only; every string attribute and error message is redacted and capped before export. Tests use an
+in-memory exporter; no real collector has received spans yet, and the API does not export spans yet.
 
 **Pod logs** are opt-in (`KUBE_TRIAGE_POD_LOGS=1`) because they need the extra `pods/log` permission and logs can be
 sensitive. It reads the recent logs of crashing or restarted pods only (the previous instance first, falling back to
@@ -532,7 +540,7 @@ Commits must carry an email that is verified on the GitHub account to count as c
 
 ## Roadmap
 
-See [docs/BACKLOG.md](docs/BACKLOG.md). Releases are set up with changesets and a manual provenance publish workflow ([docs/RELEASING.md](docs/RELEASING.md)); nothing has been published yet and the publish job has never run. The tracing seam for self-observability is in core (spans around each investigation and connector call, redacted, off by default) but nothing exports spans yet. Next: OpenTelemetry export, chart extras, an optional LLM summary layer that is off by default, and actions that need explicit approval and are audit-logged.
+See [docs/BACKLOG.md](docs/BACKLOG.md). Releases are set up with changesets and a manual provenance publish workflow ([docs/RELEASING.md](docs/RELEASING.md)); nothing has been published yet and the publish job has never run. The tracing seam for self-observability is in core and the CLI and MCP server can export it over OpenTelemetry when an endpoint is set (off by default, tested with an in-memory exporter only). Next: the same export in the API, chart extras, an optional LLM summary layer that is off by default, and actions that need explicit approval and are audit-logged.
 
 ## License
 

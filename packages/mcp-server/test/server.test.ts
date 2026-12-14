@@ -146,3 +146,22 @@ describe("kube-triage MCP server", () => {
     expect(text(result)).not.toContain("eyJhbGciOiJIUzI1NiJ9");
   });
 });
+
+describe("tracing", () => {
+  it("records spans for a tool call when given a tracer", async () => {
+    const names: string[] = [];
+    const tracer = {
+      startSpan: (name: string) => {
+        names.push(name);
+        return { setAttribute: () => undefined, recordError: () => undefined, end: () => undefined };
+      },
+    };
+    const server = createServer({ connectors: [spy("kubernetes", async () => []).connector], tracer, now: () => NOW });
+    const [clientT, serverT] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "test", version: "0.0.0" });
+    await Promise.all([server.connect(serverT), client.connect(clientT)]);
+    await client.callTool({ name: "investigate", arguments: { namespace: "shop" } });
+    expect(names).toContain("kube-triage.investigate");
+    expect(names).toContain("kube-triage.connector.collect");
+  });
+});

@@ -21,6 +21,7 @@
   "dependencies": {
     "@kube-triage/connectors": "workspace:*",
     "@kube-triage/core": "workspace:*",
+    "@kube-triage/otel": "workspace:*",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "zod": "^4.6.7"
   },

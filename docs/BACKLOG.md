@@ -141,11 +141,21 @@ test in CI does that.
   attribute and error message is redacted and capped before it reaches the tracer, and a tracer that
   throws never affects the investigation. Unit-tested with a recording tracer, including a secret in
   a connector error. Nothing exports spans yet.
-- [ ] **11b. OpenTelemetry export, off by default.** An adapter from `Tracer` to
-  `@opentelemetry/api` and an OTLP exporter, enabled only when `OTEL_EXPORTER_OTLP_ENDPOINT` (or a
-  kube-triage flag) is set, wired into the CLI, MCP server and API. *Done when:* tests use an
-  in-memory span exporter to show spans are produced when enabled, none when disabled, and no secret
-  appears in any exported attribute; the README documents the setting.
+- [x] **11b. OpenTelemetry export for the CLI and MCP server, off by default.** New package
+  `@kube-triage/otel`: an adapter from `Tracer` to `@opentelemetry/api` and an OTLP/HTTP exporter,
+  enabled only when `OTEL_EXPORTER_OTLP_ENDPOINT` (or the traces endpoint) is set and
+  `OTEL_SDK_DISABLED` is not `true`; wired into the CLI (flushed before exit) and the MCP server
+  (flushed on stdin close or a signal). Tests use an in-memory span exporter: spans are produced
+  when enabled, none when disabled, and a secret in an attribute, a later attribute or an error
+  never reaches an exported span; the MCP server passes its tracer to `investigate`. README
+  documents the setting. Not sent to a real collector yet. The OpenTelemetry packages are pinned to a
+  mutually compatible set (`api` 1.9.x, SDK 2.12, exporter 0.223.2) because the newest exporter lines
+  need `api` 1.10, which the 2.x SDK's peer range excludes.
+- [ ] **11c. OpenTelemetry export in the API, and a real collector check.** Wire `createTelemetry`
+  into the API's investigation route and shut it down with the server. *Done when:* an API test
+  shows spans for a posted investigation with an in-memory exporter and none when disabled, and a CI
+  step sends spans from the built CLI to a real OpenTelemetry Collector container (image pinned by
+  digest) and reads them back from its file exporter.
 - [x] **12. API hardening.** Per-key rate limit, a cap on concurrent investigations, a retention
   policy for old incidents, and an endpoint that exports the latest audit hash so it can be anchored
   outside the database. *Done when:* each has an integration test against PostgreSQL.

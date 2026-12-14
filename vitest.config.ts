@@ -12,6 +12,7 @@ export default defineConfig({
       "@kube-triage/cli": src("cli"),
       "@kube-triage/api": src("api"),
       "@kube-triage/mcp-server": src("mcp-server"),
+      "@kube-triage/otel": src("otel"),
     },
   },
   test: { include: ["packages/*/test/**/*.test.ts", "deploy/test/**/*.test.ts", "demo/test/**/*.test.ts", "live/test/**/*.test.ts"] },

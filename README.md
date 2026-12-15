@@ -248,7 +248,7 @@ kube-triage/
 | `@kube-triage/connectors` | Kubernetes (pods, events, owning workload via ReplicaSet, Pending PVCs, HPAs at max, node pressure), Prometheus (range checks, alerts), Loki (error log patterns), GitHub deployments | working |
 | `@kube-triage/cli` | `kube-triage investigate` | working |
 | `@kube-triage/mcp-server` | MCP server over stdio with one read-only `investigate` tool (results include affected workloads) | working |
-| `@kube-triage/otel` | Optional OpenTelemetry (OTLP/HTTP) export of the tracing spans, off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set; used by the CLI and MCP server | working in tests with an in-memory exporter; never sent to a real collector yet; not in the API yet |
+| `@kube-triage/otel` | Optional OpenTelemetry (OTLP/HTTP) export of the tracing spans, off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set; used by the CLI, MCP server and API | working in tests with an in-memory exporter; never sent to a real collector yet |
 | `@kube-triage/api` | Incident store on PostgreSQL, hash-chained audit log, API-key auth, affected workloads on incident detail | working |
 | `@kube-triage/web` | Read-only dashboard: incident list, causes, affected workloads and timeline | working |
 | `runbooks/` | Eleven Markdown runbooks, one or more per likely cause | working |
@@ -354,11 +354,11 @@ Credentials are only ever read from the environment, never from arguments or too
 
 `KUBE_TRIAGE_DISABLE=loki,github-deploys` skips connectors by name. `KUBE_TRIAGE_RUNBOOKS=<dir>` sets the runbook directory.
 
-**Tracing** is off by default. Set `OTEL_EXPORTER_OTLP_ENDPOINT` (or `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`) and the CLI and
-the MCP server export one `kube-triage.investigate` span plus one `kube-triage.connector.collect` span per connector over
+**Tracing** is off by default. Set `OTEL_EXPORTER_OTLP_ENDPOINT` (or `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`) and the CLI,
+the MCP server and the API export one `kube-triage.investigate` span plus one `kube-triage.connector.collect` span per connector over
 OTLP/HTTP (standard `OTEL_*` variables apply; `OTEL_SDK_DISABLED=true` turns it off). Spans carry the scope, connector
 names and counts only; every string attribute and error message is redacted and capped before export. Tests use an
-in-memory exporter; no real collector has received spans yet, and the API does not export spans yet.
+in-memory exporter, including a posted API investigation; no real collector has received spans yet.
 
 **Pod logs** are opt-in (`KUBE_TRIAGE_POD_LOGS=1`) because they need the extra `pods/log` permission and logs can be
 sensitive. It reads the recent logs of crashing or restarted pods only (the previous instance first, falling back to

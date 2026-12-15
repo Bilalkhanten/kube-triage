@@ -151,11 +151,16 @@ test in CI does that.
   documents the setting. Not sent to a real collector yet. The OpenTelemetry packages are pinned to a
   mutually compatible set (`api` 1.9.x, SDK 2.12, exporter 0.223.2) because the newest exporter lines
   need `api` 1.10, which the 2.x SDK's peer range excludes.
-- [ ] **11c. OpenTelemetry export in the API, and a real collector check.** Wire `createTelemetry`
-  into the API's investigation route and shut it down with the server. *Done when:* an API test
-  shows spans for a posted investigation with an in-memory exporter and none when disabled, and a CI
-  step sends spans from the built CLI to a real OpenTelemetry Collector container (image pinned by
-  digest) and reads them back from its file exporter.
+- [x] **11c. OpenTelemetry export in the API.** `buildApp` takes an optional `tracer` and passes it to
+  `investigate` for `POST /v1/investigations`; the server creates it with `createTelemetry` (service
+  `kube-triage-api`, off unless an OTLP endpoint is set) and flushes it on shutdown. Tested against
+  PostgreSQL 16 with an in-memory exporter: a posted investigation yields the investigate and connector
+  spans with no secret from a connector error, and nothing is exported (and the route works) when
+  tracing is off or no tracer is given.
+- [ ] **11d. Real collector check in CI.** *Done when:* a CI step sends spans from the built CLI to a
+  real OpenTelemetry Collector container (image pinned by digest, look the digest up) and reads them
+  back from its file exporter, and README then says spans were received by a real collector (with the
+  collector version and run count as limits).
 - [x] **12. API hardening.** Per-key rate limit, a cap on concurrent investigations, a retention
   policy for old incidents, and an endpoint that exports the latest audit hash so it can be anchored
   outside the database. *Done when:* each has an integration test against PostgreSQL.

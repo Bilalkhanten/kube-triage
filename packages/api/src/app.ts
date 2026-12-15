@@ -1,4 +1,4 @@
-import { affectedWorkloads, investigate, parseDuration, redactSecrets, runbookRefs, type Connector, type Runbook, type Severity, type Timeline } from "@kube-triage/core";
+import { affectedWorkloads, investigate, parseDuration, redactSecrets, runbookRefs, type Connector, type Runbook, type Severity, type Timeline, type Tracer } from "@kube-triage/core";
 import { and, desc, eq, lt } from "drizzle-orm";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -21,6 +21,8 @@ export interface AppDeps {
   connectors: () => Connector[];
   /** Runbooks to point at. Matched when an incident is read, so updated runbooks apply to old incidents too. */
   runbooks?: Runbook[];
+  /** Receives spans for each investigation (already redacted by core); the no-op tracer when absent. */
+  tracer?: Tracer;
   now?: () => Date;
   logger?: boolean;
   limits?: {
@@ -215,7 +217,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     const timeline = await investigate(
       { namespace: body.namespace, ...(body.service ? { service: body.service } : {}), from: new Date(to.getTime() - windowMs).toISOString(), to: to.toISOString() },
       connectors,
-      { now: to },
+      { now: to, ...(deps.tracer ? { tracer: deps.tracer } : {}) },
     );
 
     const [row] = await deps.db

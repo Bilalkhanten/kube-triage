@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { createDefaultRegistry } from "@kube-triage/connectors";
 import { loadRunbooks } from "@kube-triage/core";
+import { createTelemetry } from "@kube-triage/otel";
 import { buildApp } from "./app.js";
 import { AuditLog } from "./audit.js";
 import { ApiKeyAuthenticator } from "./auth.js";
@@ -21,8 +22,11 @@ async function main(): Promise<void> {
   const registry = createDefaultRegistry();
   const runbookDir = env["KUBE_TRIAGE_RUNBOOKS"];
   const runbooks = runbookDir ? await loadRunbooks(runbookDir) : undefined;
+  // Tracing is off unless an OTLP endpoint is configured in the environment.
+  const telemetry = createTelemetry(env, { serviceName: "kube-triage-api" });
   const app = buildApp({
     db: handle.db,
+    tracer: telemetry.tracer,
     authenticator,
     connectors: () => registry.connectorsFromEnv(env),
     ...(runbooks ? { runbooks } : {}),
@@ -52,6 +56,7 @@ async function main(): Promise<void> {
   const shutdown = async () => {
     if (purgeTimer) clearInterval(purgeTimer);
     await app.close();
+    await telemetry.shutdown();
     await handle.close();
     process.exit(0);
   };

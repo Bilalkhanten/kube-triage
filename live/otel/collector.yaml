@@ -1,0 +1,14 @@
+# Throwaway collector for live/otel-live.mjs: receives OTLP/HTTP and writes every span to a file.
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+exporters:
+  file:
+    path: /out/traces.json
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      exporters: [file]

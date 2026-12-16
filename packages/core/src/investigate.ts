@@ -31,11 +31,17 @@ export async function investigate(
     async (span) => {
       const results = await Promise.allSettled(
         connectors.map((c) =>
-          withSpan(tracer, "kube-triage.connector.collect", { "kube_triage.connector": c.name }, async (cspan) => {
-            const evidence = await c.collect(scope, { signal: options.signal });
-            cspan.setAttribute("kube_triage.evidence_count", evidence.length);
-            return evidence;
-          }),
+          withSpan(
+            tracer,
+            "kube-triage.connector.collect",
+            { "kube_triage.connector": c.name },
+            async (cspan) => {
+              const evidence = await c.collect(scope, { signal: options.signal });
+              cspan.setAttribute("kube_triage.evidence_count", evidence.length);
+              return evidence;
+            },
+            span.handle,
+          ),
         ),
       );
 

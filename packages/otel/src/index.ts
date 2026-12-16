@@ -1,5 +1,6 @@
-import { SpanStatusCode, type Tracer as OtelApiTracer } from "@opentelemetry/api";
+import { context, SpanStatusCode, trace, type Span as OtelSpan, type Tracer as OtelApiTracer } from "@opentelemetry/api";
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
+import { resourceFromAttributes } from "@opentelemetry/resources";
 import {
   BasicTracerProvider,
   BatchSpanProcessor,
@@ -14,14 +15,20 @@ import { noopTracer, type SpanAttributes, type Tracer, type TraceSpan } from "@k
  * what it passes in. An error is recorded as a status message, never as an exception with a stack.
  */
 export function otelTracer(api: OtelApiTracer): Tracer {
+  // Parents are passed back to us as our own TraceSpan objects; map them to the real OTel span.
+  const spans = new WeakMap<TraceSpan, OtelSpan>();
   return {
-    startSpan(name: string, attributes?: SpanAttributes): TraceSpan {
-      const span = api.startSpan(name, attributes ? { attributes } : undefined);
-      return {
+    startSpan(name: string, attributes?: SpanAttributes, parent?: TraceSpan): TraceSpan {
+      const parentSpan = parent ? spans.get(parent) : undefined;
+      const ctx = parentSpan ? trace.setSpan(context.active(), parentSpan) : undefined;
+      const span = api.startSpan(name, attributes ? { attributes } : undefined, ctx);
+      const wrapped: TraceSpan = {
         setAttribute: (key, value) => void span.setAttribute(key, value),
         recordError: (message) => void span.setStatus({ code: SpanStatusCode.ERROR, message }),
         end: () => void span.end(),
       };
+      spans.set(wrapped, span);
+      return wrapped;
     },
   };
 }
@@ -56,7 +63,10 @@ export interface TelemetryOptions {
 export function createTelemetry(env: Record<string, string | undefined>, options: TelemetryOptions): TelemetryHandle {
   if (!options.spanProcessor && !options.exporter && !telemetryEnabled(env)) return OFF;
   const processor = options.spanProcessor ?? new BatchSpanProcessor(options.exporter ?? new OTLPTraceExporter());
-  const provider = new BasicTracerProvider({ spanProcessors: [processor] });
+  const provider = new BasicTracerProvider({
+    resource: resourceFromAttributes({ "service.name": options.serviceName }),
+    spanProcessors: [processor],
+  });
   const api = provider.getTracer(options.serviceName);
   return {
     tracer: otelTracer(api),

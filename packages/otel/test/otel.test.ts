@@ -31,6 +31,20 @@ describe("createTelemetry", () => {
     await expect(handle.shutdown()).resolves.toBeUndefined();
   });
 
+  it("nests connector spans under the investigate span and sets the service name", async () => {
+    const { exporter, processor } = memory();
+    const handle = createTelemetry({}, { serviceName: "kube-triage-test", spanProcessor: processor });
+    await investigate(scope, [{ name: "ok", collect: async () => [] }], { tracer: handle.tracer, now: new Date("2026-01-01T01:00:00Z") });
+    const spans = exporter.getFinishedSpans();
+    await handle.shutdown();
+    const root = spans.find((s) => s.name === "kube-triage.investigate")!;
+    const child = spans.find((s) => s.name === "kube-triage.connector.collect")!;
+    expect(child.spanContext().traceId).toBe(root.spanContext().traceId);
+    expect(child.parentSpanContext?.spanId).toBe(root.spanContext().spanId);
+    expect(root.parentSpanContext).toBeUndefined();
+    expect(root.resource.attributes["service.name"]).toBe("kube-triage-test");
+  });
+
   it("produces one investigate span and one span per connector when enabled", async () => {
     const { exporter, processor } = memory();
     const handle = createTelemetry({}, { serviceName: "kube-triage-test", spanProcessor: processor });

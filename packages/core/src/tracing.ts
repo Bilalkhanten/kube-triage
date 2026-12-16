@@ -12,7 +12,8 @@ export interface TraceSpan {
 }
 
 export interface Tracer {
-  startSpan(name: string, attributes?: SpanAttributes): TraceSpan;
+  /** `parent`, when given, is a span this tracer returned earlier; the new span becomes its child. */
+  startSpan(name: string, attributes?: SpanAttributes, parent?: TraceSpan): TraceSpan;
 }
 
 /** Tracing is off by default: this tracer does nothing. */
@@ -35,6 +36,12 @@ function safeAttributes(attributes: SpanAttributes): SpanAttributes {
   return out;
 }
 
+/** What `withSpan` hands its callback: a guarded `setAttribute`, and a handle to parent child spans. */
+export interface TracedSpan extends Pick<TraceSpan, "setAttribute"> {
+  /** Undefined when the tracer failed to start the span. Pass it as `parent` to nest a span. */
+  handle: TraceSpan | undefined;
+}
+
 /**
  * Runs `fn` inside a span. Every string attribute and error message is redacted and capped before
  * it reaches the tracer, and a tracer that throws never affects the traced work.
@@ -43,15 +50,17 @@ export async function withSpan<T>(
   tracer: Tracer,
   name: string,
   attributes: SpanAttributes,
-  fn: (span: Pick<TraceSpan, "setAttribute">) => Promise<T>,
+  fn: (span: TracedSpan) => Promise<T>,
+  parent?: TraceSpan,
 ): Promise<T> {
   let span: TraceSpan | undefined;
   try {
-    span = tracer.startSpan(name, safeAttributes(attributes));
+    span = tracer.startSpan(name, safeAttributes(attributes), parent);
   } catch {
     span = undefined;
   }
-  const guarded = {
+  const guarded: TracedSpan = {
+    handle: span,
     setAttribute(key: string, value: SpanAttributeValue) {
       try {
         span?.setAttribute(key, typeof value === "string" ? safeString(value) : value);

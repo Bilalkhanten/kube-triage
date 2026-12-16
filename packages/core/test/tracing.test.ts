@@ -9,6 +9,7 @@ import {
 
 interface Recorded {
   name: string;
+  parent?: string;
   attributes: SpanAttributes;
   error?: string;
   ended: boolean;
@@ -17,10 +18,12 @@ interface Recorded {
 function recordingTracer(): { tracer: Tracer; spans: Recorded[] } {
   const spans: Recorded[] = [];
   const tracer: Tracer = {
-    startSpan(name, attributes = {}) {
+    startSpan(name, attributes = {}, parent) {
       const rec: Recorded = { name, attributes: { ...attributes }, ended: false };
+      if (parent) rec.parent = (parent as unknown as { recName: string }).recName;
       spans.push(rec);
       return {
+        recName: name,
         setAttribute: (k, v) => void (rec.attributes[k] = v),
         recordError: (m) => void (rec.error = m),
         end: () => void (rec.ended = true),
@@ -58,6 +61,15 @@ describe("investigation tracing", () => {
     });
     const bad = spans.find((s) => s.attributes["kube_triage.connector"] === "fake-bad")!;
     expect(bad.error).toBeDefined();
+  });
+
+  it("parents each connector span under the investigate span", async () => {
+    const { tracer, spans } = recordingTracer();
+    await investigate(scope, [ok, failing], { tracer });
+    const children = spans.filter((s) => s.name === "kube-triage.connector.collect");
+    expect(children).toHaveLength(2);
+    for (const c of children) expect(c.parent).toBe("kube-triage.investigate");
+    expect(spans.find((s) => s.name === "kube-triage.investigate")?.parent).toBeUndefined();
   });
 
   it("never lets a secret reach span attributes or error messages", async () => {

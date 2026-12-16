@@ -165,10 +165,11 @@ test in CI does that.
   bugs, fixed with tests: connector spans were not children of the investigate span (separate traces),
   and no `service.name` resource attribute was ever set, so every service showed as `unknown_service`.
   Not run against a real collector yet: this run had no Docker daemon.
-- [ ] **11e. Confirm the collector check in CI.** *Done when:* the `otel-collector` job passes in CI
-  (fix whatever the real collector shows, for example the file exporter's output format or mount
-  permissions), and README then says spans were received by a real collector, with the collector
-  version and run count as limits.
+- [x] **11e. Confirm the collector check in CI.** The `otel-collector` job passed on 7c60927 (Live
+  services run 49770044988): the built CLI's spans, for a healthy run and for one whose only source
+  failed, were received by a real OpenTelemetry Collector contrib 0.119.0 and read back from its file
+  exporter, with parent/child nesting, `service.name` and no secret. One run, one collector version, the
+  CLI only (the MCP server and API export through the same adapter but were not sent to the collector).
 - [x] **12. API hardening.** Per-key rate limit, a cap on concurrent investigations, a retention
   policy for old incidents, and an endpoint that exports the latest audit hash so it can be anchored
   outside the database. *Done when:* each has an integration test against PostgreSQL.

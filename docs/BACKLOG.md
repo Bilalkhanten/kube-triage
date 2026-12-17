@@ -173,9 +173,18 @@ test in CI does that.
 - [x] **12. API hardening.** Per-key rate limit, a cap on concurrent investigations, a retention
   policy for old incidents, and an endpoint that exports the latest audit hash so it can be anchored
   outside the database. *Done when:* each has an integration test against PostgreSQL.
-- [ ] **13. Chart extras.** An optional NetworkPolicy limiting the API's egress to the database and
-  the configured connector hosts, and a PodDisruptionBudget. *Done when:* `helm lint` and the static
-  chart tests cover them.
+- [x] **13. Chart extras (written).** An optional egress NetworkPolicy (`networkPolicy.enabled`, off by
+  default) for the API (DNS, Kubernetes API, database, connector ports; peers configurable per group, any
+  destination on those ports when none are named) and the dashboard (DNS and the API port), and an
+  optional PodDisruptionBudget per workload (`podDisruptionBudget.enabled`, off by default). Ingress is
+  not restricted. Static tests cover defaults, egress-only, no catch-all rule and the budget selectors,
+  and `chart.yml` has a render step for both. Helm was not available in this run, so neither template
+  has been rendered or linted yet.
+- [ ] **13b. Confirm the chart extras in CI.** *Done when:* the `Helm chart` workflow is green on the
+  commit that added them (lint, the default render has neither object, enabled renders two policies and
+  two budgets, `web.enabled=false` renders one policy). Fix the templates if the render shows
+  indentation or schema problems. A live check that the policy works under a CNI that enforces it (for
+  example kind with Calico) is a further, separate step.
 
 ## Done
 

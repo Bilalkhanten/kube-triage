@@ -1,0 +1,75 @@
+{{- if .Values.networkPolicy.enabled }}
+# Egress only. The API may reach DNS, the Kubernetes API, its database and the connector ports; the
+# dashboard may reach DNS and the API. Everything else outbound is denied. Ingress is not restricted.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "kube-triage.fullname" . }}-api
+  labels:
+    {{- include "kube-triage.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "kube-triage.name" . }}
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: api
+  policyTypes:
+    - Egress
+  egress:
+    - ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+      {{- with .Values.networkPolicy.dns.to }}
+      to:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    {{- if .Values.networkPolicy.kubernetesApi.ports }}
+    {{- include "kube-triage.egressRule" .Values.networkPolicy.kubernetesApi | nindent 4 }}
+    {{- end }}
+    {{- if .Values.networkPolicy.database.ports }}
+    {{- include "kube-triage.egressRule" .Values.networkPolicy.database | nindent 4 }}
+    {{- end }}
+    {{- if .Values.networkPolicy.connectors.ports }}
+    {{- include "kube-triage.egressRule" .Values.networkPolicy.connectors | nindent 4 }}
+    {{- end }}
+{{- if .Values.web.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "kube-triage.fullname" . }}-web
+  labels:
+    {{- include "kube-triage.labels" . | nindent 4 }}
+    app.kubernetes.io/component: web
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "kube-triage.name" . }}
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: web
+  policyTypes:
+    - Egress
+  egress:
+    - ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+      {{- with .Values.networkPolicy.dns.to }}
+      to:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    - ports:
+        - protocol: TCP
+          port: 8080
+      to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ include "kube-triage.name" . }}
+              app.kubernetes.io/instance: {{ .Release.Name }}
+              app.kubernetes.io/component: api
+{{- end }}
+{{- end }}

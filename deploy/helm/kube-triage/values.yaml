@@ -63,6 +63,37 @@ rbac:
   # Listed: a read-only Role in each named namespace instead, so the API can only see those.
   namespaces: []
 
+# Optional egress NetworkPolicy for the API and the dashboard (off by default; it needs a CNI that
+# enforces NetworkPolicy). Each group lists NetworkPolicy peers (`to`, written as in a NetworkPolicy)
+# and TCP ports. With no peers a group allows those ports to ANY destination, so name peers to
+# tighten it. Set a group's ports to [] to drop the rule. The Kubernetes API server's address differs
+# per cluster, so `kubernetesApi.to` is empty by default; put its CIDR there (kubectl get endpoints
+# kubernetes). Ingress is not restricted.
+networkPolicy:
+  enabled: false
+  dns:
+    to:
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: kube-system
+  kubernetesApi:
+    to: []
+    ports: [443, 6443]
+  database:
+    to: []
+    ports: [5432]
+  # Prometheus, Loki and the GitHub API (443). Match these to your connector URLs.
+  connectors:
+    to: []
+    ports: [443, 9090, 3100]
+
+# Keeps voluntary disruptions (node drains) from taking down every replica at once. Off by default:
+# with one replica, `minAvailable: 1` would block drains. Set minAvailable to override maxUnavailable.
+podDisruptionBudget:
+  enabled: false
+  maxUnavailable: 1
+  minAvailable: ""
+
 serviceAccount:
   create: true
   name: ""

@@ -120,6 +120,71 @@ describe("templates", () => {
   });
 });
 
+describe("network policy and disruption budget", () => {
+  const np = templates.find((t) => t.name === "networkpolicy.yaml")!.text;
+  const pdb = templates.find((t) => t.name === "pdb.yaml")!.text;
+
+  it("are off by default, so installing the chart changes no traffic or drain behaviour", () => {
+    expect(values["networkPolicy"].enabled).toBe(false);
+    expect(values["podDisruptionBudget"].enabled).toBe(false);
+    expect(np).toMatch(/^{{- if \.Values\.networkPolicy\.enabled }}/);
+    expect(pdb).toMatch(/^{{- if \.Values\.podDisruptionBudget\.enabled }}/);
+  });
+
+  it("restrict egress only, for the api and the dashboard", () => {
+    expect(np.match(/^kind: NetworkPolicy$/gm)?.length).toBe(2);
+    expect(np.match(/policyTypes:\n\s+- Egress\n/g)?.length).toBe(2);
+    expect(np).not.toContain("- Ingress");
+    expect(np).not.toMatch(/^\s*ingress:/m);
+    expect(np).toContain("{{- if .Values.web.enabled }}");
+  });
+
+  it("let the api reach DNS, the Kubernetes API, the database and the connectors, and nothing else", () => {
+    const api = np.split(/^---$/m)[0] as string;
+    expect(api).toContain("port: 53");
+    for (const group of ["kubernetesApi", "database", "connectors"]) {
+      expect(api, group).toContain(`include "kube-triage.egressRule" .Values.networkPolicy.${group}`);
+    }
+    // No catch-all egress rule: every rule names ports.
+    expect(api).not.toMatch(/egress:\s*\n\s*- {}/);
+    expect(api).not.toContain("0.0.0.0/0");
+  });
+
+  it("limit the dashboard to DNS and the api port", () => {
+    const web = np.split(/^---$/m)[1] as string;
+    expect(web).toContain("port: 8080");
+    expect(web).toContain("app.kubernetes.io/component: api");
+    expect(web).not.toContain("egressRule");
+  });
+
+  it("ship sensible defaults for every egress group", () => {
+    const n = values["networkPolicy"];
+    expect(n.database.ports).toEqual([5432]);
+    expect(n.kubernetesApi.ports).toContain(443);
+    expect(n.connectors.ports).toEqual(expect.arrayContaining([443, 9090, 3100]));
+    expect(n.dns.to[0].namespaceSelector.matchLabels["kubernetes.io/metadata.name"]).toBe("kube-system");
+    for (const g of ["kubernetesApi", "database", "connectors"]) {
+      for (const port of n[g].ports) expect(Number.isInteger(port) && port > 0 && port < 65536, `${g} ${port}`).toBe(true);
+    }
+  });
+
+  it("render the egress rule helper as a ports list with optional peers", () => {
+    const helpers = templates.find((t) => t.name === "_helpers.tpl")!.text;
+    expect(helpers).toContain('define "kube-triage.egressRule"');
+    expect(helpers).toContain("protocol: TCP");
+    expect(helpers).toContain("{{- with .to }}");
+  });
+
+  it("give each workload a budget that selects only its own pods", () => {
+    expect(pdb.match(/^kind: PodDisruptionBudget$/gm)?.length).toBe(2);
+    expect(pdb).toContain("apiVersion: policy/v1");
+    expect(pdb).toContain("app.kubernetes.io/component: api");
+    expect(pdb).toContain("app.kubernetes.io/component: web");
+    expect(pdb).toContain("{{- if .Values.web.enabled }}");
+    expect(values["podDisruptionBudget"]).toMatchObject({ maxUnavailable: 1, minAvailable: "" });
+  });
+});
+
 describe("default values", () => {
   it("run as non-root with a locked-down container", () => {
     expect(values["podSecurityContext"].runAsNonRoot).toBe(true);

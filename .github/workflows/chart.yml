@@ -42,6 +42,20 @@ jobs:
           if $base | grep -q 'pods/log'; then echo "pods/log granted by default"; exit 1; fi
           $base --set rbac.podLogs=true | grep -q 'pods/log'
           $base --set rbac.podLogs=true | grep -q 'KUBE_TRIAGE_POD_LOGS'
+      - name: Network policy and disruption budget render only when switched on
+        run: |
+          base="helm template kt deploy/helm/kube-triage -f deploy/helm/kube-triage/ci/lint-values.yaml"
+          if $base | grep -qE 'kind: (NetworkPolicy|PodDisruptionBudget)'; then echo "rendered by default"; exit 1; fi
+          out=$($base --set networkPolicy.enabled=true)
+          test "$(echo "$out" | grep -c '^kind: NetworkPolicy$')" = "2"
+          echo "$out" | grep -q 'port: 5432'
+          if echo "$out" | grep -qE '^\s*ingress:'; then echo "unexpected ingress rule"; exit 1; fi
+          out=$($base --set networkPolicy.enabled=true --set web.enabled=false)
+          test "$(echo "$out" | grep -c '^kind: NetworkPolicy$')" = "1"
+          out=$($base --set podDisruptionBudget.enabled=true)
+          test "$(echo "$out" | grep -c '^kind: PodDisruptionBudget$')" = "2"
+          echo "$out" | grep -q 'maxUnavailable: 1'
+          $base --set podDisruptionBudget.enabled=true --set podDisruptionBudget.minAvailable=1 | grep -q 'minAvailable: 1'
       - name: Refuses to render without the required secrets
         run: |
           if helm template kt deploy/helm/kube-triage > /dev/null 2>&1; then

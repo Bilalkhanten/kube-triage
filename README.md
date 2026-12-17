@@ -476,6 +476,10 @@ It also reads nodes (`get`, `list`, `watch`, nothing else) to report memory, dis
 nodes that host the affected pods. Nodes are cluster-scoped, so when `rbac.namespaces` is set the chart
 still adds a small ClusterRole limited to nodes; set `rbac.nodes=false` to grant no cluster-scoped
 permission (node pressure evidence is then simply absent).
+Two optional extras are off by default: `networkPolicy.enabled=true` adds an egress-only NetworkPolicy for
+the API (DNS, the Kubernetes API, the database and the connector ports) and the dashboard (DNS and the API),
+and `podDisruptionBudget.enabled=true` adds a budget per workload. Both are covered by static tests only;
+they have not been rendered with Helm or tried under a CNI that enforces policies yet.
 Set `rbac.namespaces` to grant that in specific namespaces instead of cluster-wide. `rbac.podLogs=true` adds a single
 `pods/log` `get` rule and turns on pod log reading; it is off by default. Containers run as
 non-root with a read-only root filesystem and no capabilities. No Ingress is created.
@@ -540,7 +544,7 @@ Commits must carry an email that is verified on the GitHub account to count as c
 
 ## Roadmap
 
-See [docs/BACKLOG.md](docs/BACKLOG.md). Releases are set up with changesets and a manual provenance publish workflow ([docs/RELEASING.md](docs/RELEASING.md)); nothing has been published yet and the publish job has never run. The tracing seam for self-observability is in core and the CLI and MCP server can export it over OpenTelemetry when an endpoint is set (off by default, tested with an in-memory exporter only). Next: the same export in the API, chart extras, an optional LLM summary layer that is off by default, and actions that need explicit approval and are audit-logged.
+See [docs/BACKLOG.md](docs/BACKLOG.md). Releases are set up with changesets and a manual provenance publish workflow ([docs/RELEASING.md](docs/RELEASING.md)); nothing has been published yet and the publish job has never run. The tracing seam for self-observability is in core and the CLI and MCP server can export it over OpenTelemetry when an endpoint is set (off by default, tested with an in-memory exporter only). Next: confirm the chart extras (NetworkPolicy, PodDisruptionBudget) render in CI, an optional LLM summary layer that is off by default, and actions that need explicit approval and are audit-logged.
 
 ## License
 

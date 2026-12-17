@@ -61,3 +61,19 @@ when rbac.namespaces is set. Switch off with rbac.nodes=false.
   resources: ["nodes"]
   verbs: ["get", "list", "watch"]
 {{- end -}}
+
+{{/*
+One NetworkPolicy egress rule: TCP on the listed ports, to the listed peers (verbatim NetworkPolicy
+peers). With no peers the rule allows those ports to any destination, so name peers to tighten it.
+*/}}
+{{- define "kube-triage.egressRule" -}}
+- ports:
+{{- range .ports }}
+    - protocol: TCP
+      port: {{ . }}
+{{- end }}
+{{- with .to }}
+  to:
+    {{- toYaml . | nindent 4 }}
+{{- end }}
+{{- end -}}

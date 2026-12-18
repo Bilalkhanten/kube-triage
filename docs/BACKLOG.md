@@ -180,11 +180,14 @@ test in CI does that.
   not restricted. Static tests cover defaults, egress-only, no catch-all rule and the budget selectors,
   and `chart.yml` has a render step for both. Helm was not available in this run, so neither template
   has been rendered or linted yet.
-- [ ] **13b. Confirm the chart extras in CI.** *Done when:* the `Helm chart` workflow is green on the
-  commit that added them (lint, the default render has neither object, enabled renders two policies and
-  two budgets, `web.enabled=false` renders one policy). Fix the templates if the render shows
-  indentation or schema problems. A live check that the policy works under a CNI that enforces it (for
-  example kind with Calico) is a further, separate step.
+- [x] **13b. Confirm the chart extras in CI.** The `Helm chart` workflow passed on 7c6b40e (run
+  50026360686): `helm lint`, the default render with neither object, the enabled render with two
+  policies (and no ingress rule) and two budgets, `web.enabled=false` with one policy, and
+  `minAvailable`. No template fixes were needed. One run, one Helm version; rendering is not enforcement.
+- [ ] **13c. Enforce-check the NetworkPolicy under a CNI.** *Done when:* a CI job installs the chart
+  with `networkPolicy.enabled=true` on a kind cluster with Calico, and a probe pod shows the API pod can
+  reach DNS and the Kubernetes API but not an unlisted destination and port. Record the CNI and kind
+  versions and the run count in the README.
 
 ## Done
 

@@ -1,0 +1,10 @@
+# Single-node cluster without kind's default CNI (kindnet does not enforce NetworkPolicy), so Calico
+# can be installed. The pod subnet is the one the stock Calico manifest expects.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: kube-triage-netpol
+networking:
+  disableDefaultCNI: true
+  podSubnet: 192.168.0.0/16
+nodes:
+  - role: control-plane

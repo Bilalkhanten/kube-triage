@@ -1,0 +1,38 @@
+name: NetworkPolicy enforcement
+
+on:
+  push:
+    branches: [main, "claude/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: netpol-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  netpol:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v3.17.3
+      - uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+        with:
+          install_only: true
+      - name: Enforce-check the API policy under Calico
+        run: deploy/netpol/check.sh
+      - name: Cluster state on failure
+        if: failure()
+        run: |
+          kubectl get pods -A || true
+          kubectl -n kt get networkpolicy -o yaml || true

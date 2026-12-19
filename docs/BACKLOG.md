@@ -184,10 +184,16 @@ test in CI does that.
   50026360686): `helm lint`, the default render with neither object, the enabled render with two
   policies (and no ingress rule) and two budgets, `web.enabled=false` with one policy, and
   `minAvailable`. No template fixes were needed. One run, one Helm version; rendering is not enforcement.
-- [ ] **13c. Enforce-check the NetworkPolicy under a CNI.** *Done when:* a CI job installs the chart
-  with `networkPolicy.enabled=true` on a kind cluster with Calico, and a probe pod shows the API pod can
-  reach DNS and the Kubernetes API but not an unlisted destination and port. Record the CNI and kind
-  versions and the run count in the README.
+- [x] **13c. Enforce-check the NetworkPolicy under a CNI (written).** `deploy/netpol/check.sh` and the
+  `NetworkPolicy enforcement` workflow create a kind cluster without the default CNI, install Calico
+  v3.29.3 (manifest pinned by sha256), apply the chart's rendered API policy to a probe pod carrying the
+  API labels, and check: before the policy a second port is reachable; after it DNS, the Kubernetes API
+  service and a connector port work, and an unlisted port and an unlisted destination are blocked. Static
+  tests cover the script, kind config and probe labels. No Docker daemon was available in this run, so
+  the script has never run.
+- [ ] **13d. Get `netpol.yml` green and record the result.** *Done when:* the workflow passes in CI (fix
+  whatever the runner shows: Calico readiness, the probe tools, helm output selection) and the README
+  states the CNI and kind versions, that it ran under Calico only, and the number of runs.
 
 ## Done
 

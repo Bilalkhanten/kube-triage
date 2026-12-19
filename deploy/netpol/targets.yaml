@@ -1,0 +1,42 @@
+# Two listeners in another namespace. 9090 is a connector port the chart allows; 8081 is not in any
+# egress rule. The probe pod carries the API pod's labels so the chart's API policy selects it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: netpol-target
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: target
+  namespace: netpol-target
+  labels:
+    app: target
+spec:
+  containers:
+    - name: nc
+      image: busybox:1.37
+      command: ["sh", "-c", "nc -lk -p 9090 & exec nc -lk -p 8081"]
+      ports:
+        - containerPort: 9090
+        - containerPort: 8081
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kt
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: probe
+  namespace: kt
+  labels:
+    app.kubernetes.io/name: kube-triage
+    app.kubernetes.io/instance: kt
+    app.kubernetes.io/component: api
+spec:
+  containers:
+    - name: probe
+      image: busybox:1.37
+      command: ["sleep", "3600"]

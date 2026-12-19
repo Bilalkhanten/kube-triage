@@ -238,7 +238,7 @@ kube-triage/
 | `live.yml` | Loki and GitHub connectors against the real services | Loki 3.4.2 (digest-pinned), GitHub API |
 | `e2e.yml` | dashboard in a real browser | PostgreSQL 16, built API and dashboard |
 | `chart.yml` | `helm lint` and `helm template` | the Helm chart |
-| `netpol.yml` | the chart's API NetworkPolicy blocks an unlisted port and destination and allows DNS, the Kubernetes API and a connector port (written, not yet run in CI) | kind with Calico v3.29.3 |
+| `netpol.yml` | the chart's API NetworkPolicy blocks an unlisted port and destination and allows DNS, the Kubernetes API and a connector port (passed on one run) | kind with Calico v3.29.3 |
 | `images.yml` | both container images build and run | Docker |
 
 ## Status
@@ -482,7 +482,7 @@ the API (DNS, the Kubernetes API, the database and the connector ports) and the 
 and `podDisruptionBudget.enabled=true` adds a budget per workload. Both are covered by static tests, and
 the `Helm chart` workflow renders them with Helm in CI (default render has neither, enabled renders two policies
 and two budgets, `web.enabled=false` renders one policy; passed on one run). Rendering is not enforcement: they
-have not been checked under a CNI that enforces policies: the `NetworkPolicy enforcement` workflow (`deploy/netpol/check.sh`, kind with Calico) is written but has not run yet.
+have not been checked under a CNI that enforces policies: the `NetworkPolicy enforcement` workflow (`deploy/netpol/check.sh`) did run in CI on one run under kind v0.33.0 with Calico v3.29.3: DNS, the Kubernetes API service and a connector port worked, and an unlisted port and destination were blocked. Calico only, egress only, one run; other CNIs are untested.
 Set `rbac.namespaces` to grant that in specific namespaces instead of cluster-wide. `rbac.podLogs=true` adds a single
 `pods/log` `get` rule and turns on pod log reading; it is off by default. Containers run as
 non-root with a read-only root filesystem and no capabilities. No Ingress is created.
@@ -547,7 +547,7 @@ Commits must carry an email that is verified on the GitHub account to count as c
 
 ## Roadmap
 
-See [docs/BACKLOG.md](docs/BACKLOG.md). Releases are set up with changesets and a manual provenance publish workflow ([docs/RELEASING.md](docs/RELEASING.md)); nothing has been published yet and the publish job has never run. The tracing seam for self-observability is in core and the CLI and MCP server can export it over OpenTelemetry when an endpoint is set (off by default, tested with an in-memory exporter only). Next: read the first run of the NetworkPolicy enforcement check (kind with Calico), an optional LLM summary layer that is off by default, and actions that need explicit approval and are audit-logged.
+See [docs/BACKLOG.md](docs/BACKLOG.md). Releases are set up with changesets and a manual provenance publish workflow ([docs/RELEASING.md](docs/RELEASING.md)); nothing has been published yet and the publish job has never run. The tracing seam for self-observability is in core and the CLI and MCP server can export it over OpenTelemetry when an endpoint is set (off by default, tested with an in-memory exporter only). The NetworkPolicy has been enforce-checked under Calico on one CI run. Next: an optional LLM summary layer that is off by default, and actions that need explicit approval and are audit-logged.
 
 ## License
 

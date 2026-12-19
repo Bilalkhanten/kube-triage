@@ -190,10 +190,11 @@ test in CI does that.
   API labels, and check: before the policy a second port is reachable; after it DNS, the Kubernetes API
   service and a connector port work, and an unlisted port and an unlisted destination are blocked. Static
   tests cover the script, kind config and probe labels. No Docker daemon was available in this run, so
-  the script has never run.
-- [ ] **13d. Get `netpol.yml` green and record the result.** *Done when:* the workflow passes in CI (fix
-  whatever the runner shows: Calico readiness, the probe tools, helm output selection) and the README
-  states the CNI and kind versions, that it ran under Calico only, and the number of runs.
+  the script has never run locally (it passed in CI, see 13d).
+- [x] **13d. Get `netpol.yml` green and record the result.** Passed first time on 4695743 (run
+  50473623158) with kind v0.33.0 (node image v1.37.0) and Calico v3.29.3: both ports reachable before the
+  policy; after it DNS, the Kubernetes API service (443) and port 9090 work, port 8081 on the same
+  destination and 1.1.1.1:80 are blocked. One run, one CNI (Calico), egress only; stability not measured.
 
 ## Done
 

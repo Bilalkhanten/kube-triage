@@ -191,3 +191,57 @@ describe("renderTimeline", () => {
     expect(text).toContain("prometheus: connection refused");
   });
 });
+
+describe("AI summary", () => {
+  const summarizer = {
+    summarize: async () => ({ statements: [{ text: "The checkout container ran out of memory.", evidenceIds: ["k1"] }] }),
+  };
+
+  it("is absent unless a summarizer is configured", async () => {
+    const r = run(["investigate", "-n", "shop", "--json"]);
+    await r.parse();
+    const parsed = JSON.parse(r.output());
+    expect(parsed.aiSummary).toBeUndefined();
+    expect(parsed.aiSummaryError).toBeUndefined();
+    const t = run(["investigate", "-n", "shop"]);
+    await t.parse();
+    expect(t.output()).not.toContain("AI summary");
+  });
+
+  it("shows a labelled block that cites evidence numbers", async () => {
+    const r = run(["investigate", "-n", "shop"], { summarizer });
+    await r.parse();
+    expect(r.output()).toContain("AI summary (unverified)");
+    expect(r.output()).toContain("ran out of memory. [1]");
+    expect(r.output()).toContain("Likely causes"); // the deterministic result is still there
+  });
+
+  it("adds it to --json as unverified", async () => {
+    const r = run(["investigate", "-n", "shop", "--json"], { summarizer });
+    await r.parse();
+    expect(JSON.parse(r.output()).aiSummary).toMatchObject({ unverified: true, statements: [{ evidenceIds: ["k1"] }] });
+  });
+
+  it("leaves the timeline unchanged when the provider fails", async () => {
+    const failing = { summarize: async () => { throw new Error("boom token=abc123def456"); } };
+    const plain = run(["investigate", "-n", "shop", "--json"]);
+    await plain.parse();
+    const r = run(["investigate", "-n", "shop", "--json"], { summarizer: failing });
+    await r.parse();
+    const { aiSummaryError, ...rest } = JSON.parse(r.output());
+    expect(rest).toEqual(JSON.parse(plain.output()));
+    expect(aiSummaryError).toContain("boom");
+    expect(aiSummaryError).not.toContain("abc123def456");
+  });
+
+  it("rejects a half-configured provider before collecting anything", async () => {
+    let collected = false;
+    const r = run(["investigate", "-n", "shop"], {
+      env: { KUBE_TRIAGE_LLM_API_KEY: "k-123456789" },
+      buildConnectors: () => [{ name: "x", collect: async () => { collected = true; return []; } }],
+    });
+    await expect(r.parse()).rejects.toThrow(/together/);
+    expect(collected).toBe(false);
+  });
+});
+

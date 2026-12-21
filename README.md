@@ -511,6 +511,16 @@ not configured. Load it with `--plugin ./my-plugin.mjs`; see
 only load code you trust. Run any new connector through the shared contract in
 `packages/connectors/test/contract.ts`.
 
+**AI summary** is off by default and sends nothing anywhere unless you set all three of `KUBE_TRIAGE_LLM_URL` (an
+OpenAI-compatible chat-completions endpoint; `https` only, except `http` on localhost), `KUBE_TRIAGE_LLM_API_KEY` and
+`KUBE_TRIAGE_LLM_MODEL` (setting only some is an error). **Enabling it sends a redacted, capped digest of the evidence
+(ids, severities, short summaries, subjects, and the hypotheses the rules derived; at most 50 entries, no raw data and no
+tags) to that provider.** The CLI and the MCP `investigate` result then add a block labelled "AI summary (unverified)"
+(`aiSummary` in JSON). Statements that do not cite evidence ids from the digest are dropped, and a timeout (30 s), an
+HTTP error, an oversized reply or an unusable reply leaves the timeline exactly as it was. The key is only sent as a
+bearer header, redirects are refused, and error messages carry the HTTP status only. Tested against a local fake HTTP
+server; it has not been run against a real model provider, and a model can still be wrong about cited evidence.
+
 ## Safety model
 
 - **Read-only by construction.** The Kubernetes connector depends on a `KubeReader` interface with
@@ -547,7 +557,7 @@ Commits must carry an email that is verified on the GitHub account to count as c
 
 ## Roadmap
 
-See [docs/BACKLOG.md](docs/BACKLOG.md). Releases are set up with changesets and a manual provenance publish workflow ([docs/RELEASING.md](docs/RELEASING.md)); nothing has been published yet and the publish job has never run. The tracing seam for self-observability is in core and the CLI and MCP server can export it over OpenTelemetry when an endpoint is set (off by default, tested with an in-memory exporter only). The NetworkPolicy has been enforce-checked under Calico on one CI run. The core now has the provider-independent part of an optional LLM summary layer (a `Summarizer` seam, a redacted and capped evidence digest as its only input, and strict citation checks on what comes back); there is no model provider and nothing is wired into the CLI, MCP server or API yet, so nothing is ever sent anywhere. Next: a provider adapter and the wiring, then actions that need explicit approval and are audit-logged.
+See [docs/BACKLOG.md](docs/BACKLOG.md). Releases are set up with changesets and a manual provenance publish workflow ([docs/RELEASING.md](docs/RELEASING.md)); nothing has been published yet and the publish job has never run. The tracing seam for self-observability is in core and the CLI and MCP server can export it over OpenTelemetry when an endpoint is set (off by default, tested with an in-memory exporter only). The NetworkPolicy has been enforce-checked under Calico on one CI run. The core now has the provider-independent part of an optional LLM summary layer (a `Summarizer` seam, a redacted and capped evidence digest as its only input, and strict citation checks on what comes back); an opt-in OpenAI-compatible adapter is wired into the CLI and the MCP server (tested against a fake HTTP server only, never a real provider; not in the API or dashboard yet). Next: a first real-provider check, then actions that need explicit approval and are audit-logged.
 
 ## License
 

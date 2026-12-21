@@ -1,5 +1,5 @@
 import { Command, CommanderError, InvalidArgumentError } from "commander";
-import { PluginRegistry, investigate, loadPluginModule, loadRunbooks, parseDuration, runbookRefs, type Connector, type Timeline } from "@kube-triage/core";
+import { PluginRegistry, investigate, loadPluginModule, loadRunbooks, parseDuration, runbookRefs, summarizeTimeline, summarizerFromEnv, type Connector, type Summarizer, type Timeline } from "@kube-triage/core";
 import { createDefaultRegistry } from "@kube-triage/connectors";
 import { createTelemetry } from "@kube-triage/otel";
 import { renderTimeline } from "./render.js";
@@ -27,6 +27,8 @@ export interface ProgramDeps {
   writeErr?(text: string): void;
   env: NodeJS.ProcessEnv;
   isTTY: boolean;
+  /** Overrides the AI summarizer normally built from `KUBE_TRIAGE_LLM_*`. Mainly for tests. */
+  summarizer?: Summarizer;
 }
 
 /**
@@ -117,6 +119,8 @@ export function createProgram(deps: ProgramDeps): Command {
         );
       }
 
+      // Built first so a half-configured AI summary fails before any data is collected.
+      const summarizer = deps.summarizer ?? summarizerFromEnv(deps.env);
       const telemetry = createTelemetry(deps.env, { serviceName: "kube-triage-cli" });
       const now = deps.now();
       let timeline: Timeline;
@@ -135,13 +139,19 @@ export function createProgram(deps: ProgramDeps): Command {
         await telemetry.shutdown();
       }
 
+      const ai = await summarizeTimeline(timeline, summarizer);
       const runbooks = options.runbooks ? await loadRunbooks(options.runbooks) : [];
       if (options.json) {
         const matched = runbookRefs(timeline.hypotheses, runbooks);
-        const out = options.runbooks ? { ...timeline, runbooks: matched } : timeline;
+        const out = {
+          ...timeline,
+          ...(options.runbooks ? { runbooks: matched } : {}),
+          ...(ai.status === "ok" ? { aiSummary: { unverified: true, statements: ai.summary.statements } } : {}),
+          ...(ai.status === "error" ? { aiSummaryError: ai.message } : {}),
+        };
         deps.write(JSON.stringify(out, null, 2) + "\n");
       } else {
-        deps.write(renderTimeline(timeline, { color: options.color, runbooks }));
+        deps.write(renderTimeline(timeline, { color: options.color, runbooks, aiSummary: ai }));
       }
       // Every source failed: the report says why, and the exit code says it did not work.
       if (timeline.errors.length >= connectors.length) throw new SourcesUnreadableError();

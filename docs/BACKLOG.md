@@ -216,19 +216,25 @@ test in CI does that.
 
 ## Later
 
-- [ ] **14. Optional LLM summary layer, off by default,** that only summarises collected evidence and
-  cites evidence ids. *Slice delivered (core seam):* `summarizeTimeline` in core takes an optional
-  `Summarizer` and passes it only a redacted, capped digest (no raw `data`, no tags, at most 50 entries,
-  most severe first); statements that are malformed or cite an id outside the digest are dropped, text is
-  redacted and capped, a throwing summarizer gives a redacted error, and no summarizer means nothing is
-  built. Unit-tested with fake summarizers. No provider and no wiring yet; the deterministic timeline and
-  hypotheses are never changed by it.
-- [ ] **14b. LLM provider adapter and wiring.** An opt-in adapter (explicit env var for the key and model,
-  HTTPS only, request timeout and size cap, key never logged) implementing `Summarizer`, shown as a
-  clearly labelled "AI summary (unverified)" block in the CLI and the MCP `investigate` result, absent
-  unless enabled. *Done when:* tests with a fake HTTP server prove the request body contains only the
-  digest (no secret, no `data`), an invalid or uncited reply yields no summary, a timeout or error leaves
-  the timeline unchanged, and nothing is requested when the variable is unset. README documents that
-  enabling it sends redacted evidence summaries to the chosen provider.
+- [x] **14. Optional LLM summary layer, off by default,** that only summarises collected evidence and
+  cites evidence ids. *Core seam:* `summarizeTimeline` in core takes an optional `Summarizer` and passes it
+  only a redacted, capped digest (no raw `data`, no tags, at most 50 entries, most severe first);
+  statements that are malformed or cite an id outside the digest are dropped, text is redacted and capped,
+  a throwing summarizer gives a redacted error, and no summarizer means nothing is built. The deterministic
+  timeline and hypotheses are never changed by it.
+- [x] **14b. LLM provider adapter and wiring.** `createLlmSummarizer` and `summarizerFromEnv` in core: an
+  OpenAI-compatible chat-completions client, enabled only when `KUBE_TRIAGE_LLM_URL`,
+  `KUBE_TRIAGE_LLM_API_KEY` and `KUBE_TRIAGE_LLM_MODEL` are all set (a partial set is an error), HTTPS only
+  (plain http on localhost), no embedded URL credentials, redirects refused, 30 s timeout, 64 KB request and
+  256 KB response caps, errors by HTTP status only. The CLI (text block "AI summary (unverified)", `aiSummary`
+  in `--json`) and the MCP `investigate` and evidence tools (`aiSummary`) use it. Tests with a local fake
+  HTTP server prove the body holds only the digest (no secret, no `data`, no tags), invalid or uncited replies
+  give no summary, timeout, HTTP error, oversized reply and redirect leave the timeline unchanged, and
+  nothing is requested when unset. README documents what is sent. Not run against a real provider.
+- [ ] **14c. AI summary in the API and dashboard, and a real-provider check.** Pass the summarizer to
+  `POST /v1/investigations`, store the statements with the incident marked unverified, and show them in the
+  dashboard under a clear label. *Done when:* API tests (PostgreSQL) cover stored, absent-when-off and
+  provider-failure cases, a web view-model test covers the label, and the README records one manual or CI run
+  against a real provider if a key is available (otherwise it keeps saying it was not run).
 - [ ] **15. Actions with approval.** Any mutating action requires an explicit approval step and an
   audit-log entry first. Not to be started until a human has reviewed the MCP permissions model (item 8, done) and the API hardening (item 12, done).

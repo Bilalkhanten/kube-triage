@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { EvidenceSchema, TimelineSchema, parseRunbook, type Connector, type InvestigationScope, type Runbook } from "@kube-triage/core";
+import { EvidenceSchema, TimelineSchema, parseRunbook, type Connector, type InvestigationScope, type Runbook, type Summarizer } from "@kube-triage/core";
 import { createServer } from "../src/index.js";
 
 const NOW = new Date("2026-01-01T11:00:00Z");
@@ -31,8 +31,8 @@ function spy(name: string, collect: (scope: InvestigationScope) => Promise<Retur
   return { connector, scopes };
 }
 
-async function connect(connectors: Connector[], runbooks?: Runbook[]) {
-  const server = createServer({ connectors, ...(runbooks ? { runbooks } : {}), now: () => NOW });
+async function connect(connectors: Connector[], runbooks?: Runbook[], summarizer?: Summarizer) {
+  const server = createServer({ connectors, ...(runbooks ? { runbooks } : {}), ...(summarizer ? { summarizer } : {}), now: () => NOW });
   const [clientT, serverT] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "test", version: "0.0.0" });
   await Promise.all([server.connect(serverT), client.connect(clientT)]);
@@ -165,3 +165,34 @@ describe("tracing", () => {
     expect(names).toContain("kube-triage.connector.collect");
   });
 });
+
+describe("AI summary in the investigate result", () => {
+  const call = async (summarizer?: Summarizer) => {
+    const client = await connect([spy("kubernetes", async () => [evidence()]).connector], undefined, summarizer);
+    const result = await client.callTool({ name: "investigate", arguments: { namespace: "shop" } });
+    return JSON.parse(text(result)) as Record<string, unknown>;
+  };
+
+  it("is absent by default", async () => {
+    const out = await call();
+    expect(out["aiSummary"]).toBeUndefined();
+    expect(out["aiSummaryError"]).toBeUndefined();
+  });
+
+  it("is included, marked unverified, only for cited evidence", async () => {
+    const out = await call({
+      summarize: async () => ({ statements: [{ text: "Out of memory.", evidenceIds: ["k1"] }, { text: "Invented", evidenceIds: ["zzz"] }] }),
+    });
+    expect(out["aiSummary"]).toEqual({ unverified: true, statements: [{ text: "Out of memory.", evidenceIds: ["k1"] }] });
+  });
+
+  it("leaves the timeline intact and reports a redacted error when the provider fails", async () => {
+    const plain = await call();
+    const out = await call({ summarize: async () => { throw new Error("down password=hunter2hunter2"); } });
+    const { aiSummaryError, ...rest } = out;
+    expect(rest).toEqual(plain);
+    expect(String(aiSummaryError)).toContain("down");
+    expect(String(aiSummaryError)).not.toContain("hunter2hunter2");
+  });
+});
+

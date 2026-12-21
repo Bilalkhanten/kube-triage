@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { affectedWorkloads, investigate, parseDuration, redactSecrets, runbookRefs, type Connector, type Runbook, type Tracer } from "@kube-triage/core";
+import { affectedWorkloads, investigate, parseDuration, redactSecrets, runbookRefs, summarizeTimeline, type Connector, type Runbook, type Summarizer, type Tracer } from "@kube-triage/core";
 
 /** Longest look-back window one tool call may request. Keeps Prometheus range queries bounded. */
 export const MAX_SINCE_MS = 7 * 86_400_000;
@@ -24,6 +24,8 @@ export interface ServerDeps {
   now(): Date;
   /** Receives spans for each investigation; the no-op tracer when absent. */
   tracer?: Tracer;
+  /** Optional AI summary of the redacted evidence. Absent unless the operator opted in. */
+  summarizer?: Summarizer;
   name?: string;
   version?: string;
 }
@@ -78,7 +80,13 @@ export function createServer(deps: ServerDeps): McpServer {
       connectors,
       { now, signal, ...(deps.tracer ? { tracer: deps.tracer } : {}) },
     );
-    const withWorkloads = { ...timeline, workloads: affectedWorkloads(timeline.entries) };
+    const ai = await summarizeTimeline(timeline, deps.summarizer);
+    const withWorkloads = {
+      ...timeline,
+      workloads: affectedWorkloads(timeline.entries),
+      ...(ai.status === "ok" ? { aiSummary: { unverified: true, statements: ai.summary.statements } } : {}),
+      ...(ai.status === "error" ? { aiSummaryError: ai.message } : {}),
+    };
     return deps.runbooks ? { ...withWorkloads, runbooks: runbookRefs(timeline.hypotheses, deps.runbooks) } : withWorkloads;
   }
 

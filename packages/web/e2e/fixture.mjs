@@ -11,6 +11,8 @@ export const DEAD_API_PORT = 18999;
 export const VIEWER_KEY = "kt_e2e_viewer_key_not_a_secret";
 export const API_KEYS = JSON.stringify([{ id: "e2e-viewer", role: "viewer", sha256: createHash("sha256").update(VIEWER_KEY).digest("hex") }]);
 
+export const AI_STATEMENT = "The checkout container ran out of memory shortly before the alert.";
+
 export const INCIDENT_ID = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
 export const INCIDENT_TITLE = "checkout is crash-looping after an OOM kill";
 export const CAUSE_TITLE = "Container killed for exceeding its memory limit";

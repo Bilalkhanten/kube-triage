@@ -14,7 +14,7 @@ describe.skipIf(!DATABASE_URL)("database", () => {
   it("applies each migration once", async () => {
     expect(await migrate(t.pool)).toEqual([]);
     const { rows } = await t.pool.query("select name from schema_migrations");
-    expect(rows.map((r) => r.name)).toEqual(["0000_init.sql"]);
+    expect(rows.map((r) => r.name)).toEqual(["0000_init.sql", "0001_ai_summary.sql"]);
   });
 
   it("agrees with the Drizzle schema: rows round-trip through both tables", async () => {
@@ -29,6 +29,7 @@ describe.skipIf(!DATABASE_URL)("database", () => {
       .insert(incidents)
       .values({ createdBy: "k", namespace: "shop", windowFrom: new Date(timeline.scope.from), windowTo: new Date(timeline.scope.to), severity: "none", title: "t", timeline })
       .returning();
+    expect(incident?.aiSummary).toBeNull();
     expect(incident?.status).toBe("open");
     expect(incident?.id).toMatch(/^[0-9a-f-]{36}$/);
     expect(incident?.timeline.scope.namespace).toBe("shop");

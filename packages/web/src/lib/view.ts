@@ -1,4 +1,4 @@
-import { affectedWorkloads, type Confidence, type RunbookRef, type Severity, type Timeline } from "@kube-triage/core";
+import { affectedWorkloads, type AiSummary, type Confidence, type RunbookRef, type Severity, type Timeline } from "@kube-triage/core";
 
 export type Tone = Severity | "none";
 
@@ -44,6 +44,26 @@ export function workloadRows(timeline: Timeline): WorkloadRow[] {
     pods: g.pods,
     cites: g.evidenceIds.map((id) => numberById.get(id)).filter((n): n is number => n !== undefined),
   }));
+}
+
+export interface AiSummaryView {
+  label: string;
+  note: string;
+  statements: Array<{ text: string; cites: number[] }>;
+}
+
+/** The optional model-written summary, always labelled as unverified. `null` when there is none. */
+export function aiSummaryView(timeline: Timeline, aiSummary?: AiSummary): AiSummaryView | null {
+  if (!aiSummary) return null;
+  const numberById = new Map(timeline.entries.map((e, i) => [e.id, i + 1]));
+  return {
+    label: "AI summary (unverified)",
+    note: "Written by a language model from the redacted evidence. Check it against the timeline below.",
+    statements: aiSummary.statements.map((s) => ({
+      text: s.text,
+      cites: s.evidenceIds.map((id) => numberById.get(id)).filter((n): n is number => n !== undefined),
+    })),
+  };
 }
 
 /** "10:20:00", always UTC so a shared screen reads the same for everyone. */

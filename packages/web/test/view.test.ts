@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildTimeline, type EvidenceInput } from "@kube-triage/core";
-import { clock, dateTime, hypothesisCards, timelineRows, workloadRows } from "../src/lib/view.js";
+import { aiSummaryView, clock, dateTime, hypothesisCards, timelineRows, workloadRows } from "../src/lib/view.js";
 
 const scope = { namespace: "shop", from: "2026-01-01T10:00:00Z", to: "2026-01-01T11:00:00Z" };
 const ev = (id: string, at: string, tags: string[] = [], severity: EvidenceInput["severity"] = "warning"): EvidenceInput => ({
@@ -59,6 +59,21 @@ describe("view model", () => {
   it("formats times in UTC regardless of the machine's timezone", () => {
     expect(clock("2026-01-01T10:20:05+02:00")).toBe("08:20:05");
     expect(dateTime("2026-01-01T23:59:59Z")).toBe("2026-01-01 23:59 UTC");
+  });
+});
+
+describe("aiSummaryView", () => {
+  const t = buildTimeline({ scope, evidence: [ev("a", "2026-01-01T10:10:00Z"), ev("b", "2026-01-01T10:20:00Z")] });
+
+  it("labels the summary as unverified and cites timeline rows", () => {
+    const view = aiSummaryView(t, { unverified: true, statements: [{ text: "Memory ran out.", evidenceIds: ["b", "missing"] }] });
+    expect(view?.label).toBe("AI summary (unverified)");
+    expect(view?.note).toContain("language model");
+    expect(view?.statements).toEqual([{ text: "Memory ran out.", cites: [2] }]);
+  });
+
+  it("is absent when there is no summary", () => {
+    expect(aiSummaryView(t)).toBeNull();
   });
 });
 

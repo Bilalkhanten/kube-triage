@@ -1,6 +1,6 @@
 // Inserts one known incident into the e2e database. The API has already applied migrations.
 import { createDb, incidents, migrate } from "../../api/dist/index.js";
-import { INCIDENT_ID, INCIDENT_TITLE, TIMELINE } from "./fixture.mjs";
+import { AI_STATEMENT, INCIDENT_ID, INCIDENT_TITLE, TIMELINE } from "./fixture.mjs";
 
 export default async function globalSetup() {
   const url = process.env.DATABASE_URL;
@@ -19,6 +19,7 @@ export default async function globalSetup() {
       severity: "critical",
       title: INCIDENT_TITLE,
       timeline: TIMELINE,
+      aiSummary: { unverified: true, statements: [{ text: AI_STATEMENT, evidenceIds: ["k8s-oom-1"] }] },
     });
   } finally {
     await handle.close();

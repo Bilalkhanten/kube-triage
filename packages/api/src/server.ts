@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { createDefaultRegistry } from "@kube-triage/connectors";
-import { loadRunbooks } from "@kube-triage/core";
+import { loadRunbooks, summarizerFromEnv } from "@kube-triage/core";
 import { createTelemetry } from "@kube-triage/otel";
 import { buildApp } from "./app.js";
 import { AuditLog } from "./audit.js";
@@ -13,6 +13,8 @@ async function main(): Promise<void> {
   const databaseUrl = env["DATABASE_URL"];
   if (!databaseUrl) throw new Error("DATABASE_URL is not set.");
   const authenticator = ApiKeyAuthenticator.fromEnv(env);
+  // Off unless all KUBE_TRIAGE_LLM_* variables are set. Built first so a partial set stops startup.
+  const summarizer = summarizerFromEnv(env);
 
   const handle = createDb(databaseUrl);
   const applied = await migrate(handle.pool);
@@ -27,6 +29,7 @@ async function main(): Promise<void> {
   const app = buildApp({
     db: handle.db,
     tracer: telemetry.tracer,
+    ...(summarizer ? { summarizer } : {}),
     authenticator,
     connectors: () => registry.connectorsFromEnv(env),
     ...(runbooks ? { runbooks } : {}),

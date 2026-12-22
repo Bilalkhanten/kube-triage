@@ -1,4 +1,4 @@
-import { RunbookRefSchema, TimelineSchema } from "@kube-triage/core";
+import { AiSummarySchema, RunbookRefSchema, TimelineSchema } from "@kube-triage/core";
 import { z } from "zod";
 
 /**
@@ -21,6 +21,8 @@ const Detail = Summary.extend({
   timeline: TimelineSchema,
   /** Older API versions do not send this. */
   runbooks: z.array(RunbookRefSchema).default([]),
+  /** Only present when the API has the AI summary switched on and it produced something. */
+  aiSummary: AiSummarySchema.optional(),
 });
 
 export type IncidentSummary = z.infer<typeof Summary>;

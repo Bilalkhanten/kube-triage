@@ -1,7 +1,7 @@
-import type { Timeline } from "@kube-triage/core";
+import type { AiSummary, Timeline } from "@kube-triage/core";
 import { bigserial, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
-/** Mirrors migrations/0000_init.sql. An integration test keeps the two honest. */
+/** Mirrors the SQL files in migrations/. An integration test keeps the two honest. */
 export const incidents = pgTable("incidents", {
   id: uuid("id").primaryKey().defaultRandom(),
   createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
@@ -14,6 +14,7 @@ export const incidents = pgTable("incidents", {
   severity: text("severity", { enum: ["none", "info", "warning", "critical"] }).notNull(),
   title: text("title").notNull(),
   timeline: jsonb("timeline").$type<Timeline>().notNull(),
+  aiSummary: jsonb("ai_summary").$type<AiSummary>(),
 });
 
 export const auditLog = pgTable("audit_log", {

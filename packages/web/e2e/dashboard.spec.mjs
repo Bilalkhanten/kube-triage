@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { CAUSE_TITLE, EVIDENCE_SUMMARY, INCIDENT_ID, INCIDENT_TITLE, WEB_DOWN_PORT, WEB_PORT, WORKLOAD_LABEL } from "./fixture.mjs";
+import { AI_STATEMENT, CAUSE_TITLE, EVIDENCE_SUMMARY, INCIDENT_ID, INCIDENT_TITLE, WEB_DOWN_PORT, WEB_PORT, WORKLOAD_LABEL } from "./fixture.mjs";
 
 const web = `http://127.0.0.1:${WEB_PORT}`;
 const webDown = `http://127.0.0.1:${WEB_DOWN_PORT}`;
@@ -31,6 +31,14 @@ test("the detail page groups the failing pod under its owning workload", async (
   await expect(section.getByText(WORKLOAD_LABEL)).toBeVisible();
   await expect(section.getByText("checkout-7d9f")).toBeVisible();
   await expect(section.getByText("evidence [1]")).toBeVisible();
+});
+
+test("the detail page shows the AI summary labelled as unverified", async ({ page }) => {
+  await page.goto(`${web}/incidents/${INCIDENT_ID}`);
+  const section = page.locator("section[aria-labelledby=ai-summary]");
+  await expect(section.getByRole("heading", { name: "AI summary (unverified)" })).toBeVisible();
+  await expect(section.getByText(AI_STATEMENT)).toBeVisible();
+  await expect(section.getByText("[1]")).toBeVisible();
 });
 
 test("an unreachable API shows the error page and leaks no detail", async ({ page }) => {

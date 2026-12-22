@@ -250,8 +250,8 @@ kube-triage/
 | `@kube-triage/cli` | `kube-triage investigate` | working |
 | `@kube-triage/mcp-server` | MCP server over stdio with one read-only `investigate` tool (results include affected workloads) | working |
 | `@kube-triage/otel` | Optional OpenTelemetry (OTLP/HTTP) export of the tracing spans, off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set; used by the CLI, MCP server and API | working in tests with an in-memory exporter; spans from the CLI received by a real collector in CI (one run, collector 0.119.0) |
-| `@kube-triage/api` | Incident store on PostgreSQL, hash-chained audit log, API-key auth, affected workloads on incident detail | working |
-| `@kube-triage/web` | Read-only dashboard: incident list, causes, affected workloads and timeline | working |
+| `@kube-triage/api` | Incident store on PostgreSQL, hash-chained audit log, API-key auth, affected workloads on incident detail, optional AI summary | working (AI summary tested against a fake provider only) |
+| `@kube-triage/web` | Read-only dashboard: incident list, causes, affected workloads and timeline, and the AI summary when the API stored one | working |
 | `runbooks/` | Eleven Markdown runbooks, one or more per likely cause | working |
 | `deploy/` | Dockerfiles and a Helm chart with read-only RBAC | written, see below |
 | `demo/` | kind cluster, Prometheus, kube-state-metrics, three broken apps, a log app and a Pending claim, plus a CI job that investigates them | working in CI (see below) |
@@ -481,8 +481,8 @@ Two optional extras are off by default: `networkPolicy.enabled=true` adds an egr
 the API (DNS, the Kubernetes API, the database and the connector ports) and the dashboard (DNS and the API),
 and `podDisruptionBudget.enabled=true` adds a budget per workload. Both are covered by static tests, and
 the `Helm chart` workflow renders them with Helm in CI (default render has neither, enabled renders two policies
-and two budgets, `web.enabled=false` renders one policy; passed on one run). Rendering is not enforcement: they
-have not been checked under a CNI that enforces policies: the `NetworkPolicy enforcement` workflow (`deploy/netpol/check.sh`) did run in CI on one run under kind v0.33.0 with Calico v3.29.3: DNS, the Kubernetes API service and a connector port worked, and an unlisted port and destination were blocked. Calico only, egress only, one run; other CNIs are untested.
+and two budgets, `web.enabled=false` renders one policy; passed on one run). Rendering is not enforcement, so the
+`NetworkPolicy enforcement` workflow (`deploy/netpol/check.sh`) also applies the API policy under kind v0.33.0 with Calico v3.29.3: DNS, the Kubernetes API service and a connector port worked, and an unlisted port and destination were blocked. Calico only, egress only, one run; other CNIs are untested.
 Set `rbac.namespaces` to grant that in specific namespaces instead of cluster-wide. `rbac.podLogs=true` adds a single
 `pods/log` `get` rule and turns on pod log reading; it is off by default. Containers run as
 non-root with a read-only root filesystem and no capabilities. No Ingress is created.
@@ -516,7 +516,13 @@ OpenAI-compatible chat-completions endpoint; `https` only, except `http` on loca
 `KUBE_TRIAGE_LLM_MODEL` (setting only some is an error). **Enabling it sends a redacted, capped digest of the evidence
 (ids, severities, short summaries, subjects, and the hypotheses the rules derived; at most 50 entries, no raw data and no
 tags) to that provider.** The CLI and the MCP `investigate` result then add a block labelled "AI summary (unverified)"
-(`aiSummary` in JSON). Statements that do not cite evidence ids from the digest are dropped, and a timeout (30 s), an
+(`aiSummary` in JSON). The API, when the same three
+variables are set on it, summarises each new investigation, stores the statements with the incident marked
+`unverified`, and the dashboard shows them under "AI summary (unverified)". Incidents created while it was off get none,
+and retention deletes the summary with its incident. If the provider fails, the incident is still stored and the
+`POST` response carries `aiSummaryError`; the audit entry records `aiSummary` as `ok`, `empty` or `error`. With the
+Helm chart, set the URL and model in `api.env` and the key through `api.secretEnv`, and if the NetworkPolicy is on,
+make sure the `connectors` group reaches the provider. Statements that do not cite evidence ids from the digest are dropped, and a timeout (30 s), an
 HTTP error, an oversized reply or an unusable reply leaves the timeline exactly as it was. The key is only sent as a
 bearer header, redirects are refused, and error messages carry the HTTP status only. Tested against a local fake HTTP
 server; it has not been run against a real model provider, and a model can still be wrong about cited evidence.
@@ -557,7 +563,7 @@ Commits must carry an email that is verified on the GitHub account to count as c
 
 ## Roadmap
 
-See [docs/BACKLOG.md](docs/BACKLOG.md). Releases are set up with changesets and a manual provenance publish workflow ([docs/RELEASING.md](docs/RELEASING.md)); nothing has been published yet and the publish job has never run. The tracing seam for self-observability is in core and the CLI and MCP server can export it over OpenTelemetry when an endpoint is set (off by default, tested with an in-memory exporter only). The NetworkPolicy has been enforce-checked under Calico on one CI run. The core now has the provider-independent part of an optional LLM summary layer (a `Summarizer` seam, a redacted and capped evidence digest as its only input, and strict citation checks on what comes back); an opt-in OpenAI-compatible adapter is wired into the CLI and the MCP server (tested against a fake HTTP server only, never a real provider; not in the API or dashboard yet). Next: a first real-provider check, then actions that need explicit approval and are audit-logged.
+See [docs/BACKLOG.md](docs/BACKLOG.md). Releases are set up with changesets and a manual provenance publish workflow ([docs/RELEASING.md](docs/RELEASING.md)); nothing has been published yet and the publish job has never run. The tracing seam for self-observability is in core and the CLI, MCP server and API can export it over OpenTelemetry when an endpoint is set (off by default; CLI spans were received by a real collector on one CI run, the others are tested with an in-memory exporter). The NetworkPolicy has been enforce-checked under Calico on one CI run. The core now has the provider-independent part of an optional LLM summary layer (a `Summarizer` seam, a redacted and capped evidence digest as its only input, and strict citation checks on what comes back); an opt-in OpenAI-compatible adapter is wired into the CLI, the MCP server, the API and the dashboard (tested against a fake HTTP server only, never a real provider). Next: a first real-provider check, then actions that need explicit approval and are audit-logged.
 
 ## License
 

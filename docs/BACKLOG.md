@@ -231,10 +231,19 @@ test in CI does that.
   HTTP server prove the body holds only the digest (no secret, no `data`, no tags), invalid or uncited replies
   give no summary, timeout, HTTP error, oversized reply and redirect leave the timeline unchanged, and
   nothing is requested when unset. README documents what is sent. Not run against a real provider.
-- [ ] **14c. AI summary in the API and dashboard, and a real-provider check.** Pass the summarizer to
+- [x] **14c. AI summary in the API and dashboard, and a real-provider check.** Pass the summarizer to
   `POST /v1/investigations`, store the statements with the incident marked unverified, and show them in the
   dashboard under a clear label. *Done when:* API tests (PostgreSQL) cover stored, absent-when-off and
   provider-failure cases, a web view-model test covers the label, and the README records one manual or CI run
-  against a real provider if a key is available (otherwise it keeps saying it was not run).
+  against a real provider if a key is available (otherwise it keeps saying it was not run). *Result:* a
+  migration adds `incidents.ai_summary`; the API stores only validated statements, records
+  `aiSummary: ok|empty|error` in the audit entry and returns `aiSummaryError` on a provider failure without
+  failing the investigation; the dashboard labels the section "AI summary (unverified)" (web view-model and
+  browser tests). API tests ran against PostgreSQL 16. No provider key was available, so it has still not
+  been run against a real provider.
+- [ ] **14d. Real-provider check (needs the owner).** *Done when:* with a key the owner supplies, one manual
+  or CI run through the CLI or API against a real OpenAI-compatible endpoint returns at least one cited
+  statement, and the README records the provider, model and date. A scheduled run without a key must not
+  attempt it.
 - [ ] **15. Actions with approval.** Any mutating action requires an explicit approval step and an
   audit-log entry first. Not to be started until a human has reviewed the MCP permissions model (item 8, done) and the API hardening (item 12, done).

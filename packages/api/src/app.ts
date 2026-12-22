@@ -1,4 +1,4 @@
-import { affectedWorkloads, investigate, parseDuration, redactSecrets, runbookRefs, type Connector, type Runbook, type Severity, type Timeline, type Tracer } from "@kube-triage/core";
+import { affectedWorkloads, investigate, parseDuration, redactSecrets, runbookRefs, summarizeTimeline, type Connector, type Runbook, type Severity, type Summarizer, type Timeline, type Tracer } from "@kube-triage/core";
 import { and, desc, eq, lt } from "drizzle-orm";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -23,6 +23,11 @@ export interface AppDeps {
   runbooks?: Runbook[];
   /** Receives spans for each investigation (already redacted by core); the no-op tracer when absent. */
   tracer?: Tracer;
+  /**
+   * Optional AI summary of new investigations. It receives only core's redacted, capped digest.
+   * Absent means off: nothing is sent anywhere.
+   */
+  summarizer?: Summarizer;
   now?: () => Date;
   logger?: boolean;
   limits?: {
@@ -104,6 +109,7 @@ function detail(row: IncidentRow, runbooks: Runbook[] = []) {
     timeline: row.timeline,
     workloads: affectedWorkloads(row.timeline.entries),
     runbooks: runbookRefs(row.timeline.hypotheses, runbooks),
+    ...(row.aiSummary ? { aiSummary: row.aiSummary } : {}),
   };
 }
 
@@ -220,6 +226,9 @@ export function buildApp(deps: AppDeps): FastifyInstance {
       { now: to, ...(deps.tracer ? { tracer: deps.tracer } : {}) },
     );
 
+    // Never throws and never changes the timeline; a provider failure only means no summary.
+    const ai = await summarizeTimeline(timeline, deps.summarizer);
+
     const [row] = await deps.db
       .insert(incidents)
       .values({
@@ -231,6 +240,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
         severity: maxSeverity(timeline),
         title: titleFor(timeline),
         timeline,
+        aiSummary: ai.status === "ok" ? { unverified: true, statements: ai.summary.statements } : null,
       })
       .returning();
     const incident = row as IncidentRow;
@@ -240,9 +250,18 @@ export function buildApp(deps: AppDeps): FastifyInstance {
       action: "investigation.create",
       target,
       outcome: "success",
-      detail: { incidentId: incident.id, severity: incident.severity, connectorErrors: timeline.errors.length },
+      detail: {
+        incidentId: incident.id,
+        severity: incident.severity,
+        connectorErrors: timeline.errors.length,
+        // Present only when the feature is on: records that evidence may have been sent to the provider.
+        ...(ai.status === "disabled" ? {} : { aiSummary: ai.status }),
+      },
     });
-    return reply.code(201).send(detail(incident, deps.runbooks));
+    return reply.code(201).send({
+      ...detail(incident, deps.runbooks),
+      ...(ai.status === "error" ? { aiSummaryError: ai.message } : {}),
+    });
     }
   });
 

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { emptyTimelineMessage } from "@kube-triage/core";
 import { Badge } from "../../../components/badge";
 import { getIncident } from "../../../lib/api";
-import { CONFIDENCE_CLASSES, dateTime, hypothesisCards, timelineRows, TONE_CLASSES, TONE_LABEL, workloadRows } from "../../../lib/view";
+import { aiSummaryView, CONFIDENCE_CLASSES, dateTime, hypothesisCards, timelineRows, TONE_CLASSES, TONE_LABEL, workloadRows } from "../../../lib/view";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +15,7 @@ export default async function IncidentPage({ params }: { params: Promise<{ id: s
   const rows = timelineRows(incident.timeline);
   const causes = hypothesisCards(incident.timeline, incident.runbooks);
   const workloads = workloadRows(incident.timeline);
+  const ai = aiSummaryView(incident.timeline, incident.aiSummary);
   const target = incident.service ? `${incident.namespace}/${incident.service}` : incident.namespace;
 
   return (
@@ -81,6 +82,20 @@ export default async function IncidentPage({ params }: { params: Promise<{ id: s
           </ol>
         )}
       </section>
+
+      {ai && (
+        <section className="mt-10 rounded-md border border-dashed border-slate-300 p-4 dark:border-slate-700" aria-labelledby="ai-summary">
+          <h2 id="ai-summary" className="text-lg font-semibold">{ai.label}</h2>
+          <p className="mt-1 text-xs text-slate-500">{ai.note}</p>
+          <ul className="mt-3 list-disc space-y-1 pl-5 text-sm">
+            {ai.statements.map((s, i) => (
+              <li key={i} className="break-words">
+                {s.text} <span className="text-slate-600 dark:text-slate-400">{s.cites.map((n) => `[${n}]`).join(" ")}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {workloads.length > 0 && (
         <section className="mt-10" aria-labelledby="workloads">

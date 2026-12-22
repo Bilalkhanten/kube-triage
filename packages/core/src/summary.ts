@@ -47,6 +47,13 @@ export const SummaryStatementSchema = z.object({
 });
 const SummaryOutputSchema = z.object({ statements: z.array(z.unknown()) });
 
+/** A summary as it is stored and served: always marked as unverified model output. */
+export const AiSummarySchema = z.object({
+  unverified: z.literal(true),
+  statements: z.array(SummaryStatementSchema).min(1),
+});
+export type AiSummary = z.infer<typeof AiSummarySchema>;
+
 export interface Summary {
   statements: { text: string; evidenceIds: string[] }[];
   /** Statements dropped because they were malformed or cited evidence that does not exist. */

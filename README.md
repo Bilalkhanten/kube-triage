@@ -534,7 +534,8 @@ server; it has not been run against a real model provider, and a model can still
   endpoints, and refuse anything else. The Helm chart grants only `get`, `list` and `watch` (and `get` on
   `pods/log` if you switch that on). MCP tools are all read-only and opt-in beyond `investigate`.
 - **Secrets are redacted** at the connector boundary and again when the timeline is built: bearer
-  tokens, JWTs, cloud keys, private keys, URL credentials, and values of keys such as `password` or `token`.
+  tokens, JWTs, cloud keys, common provider API keys, private keys, cookie headers, URL credentials, and values of
+  keys such as `password` or `token`. This is pattern matching: a secret with no recognisable shape or label gets through.
 - **Input is validated.** Namespace and service must be valid Kubernetes names, which also keeps them
   safe to embed in PromQL and LogQL; label values are escaped.
 - **Explainable.** Likely causes come from deterministic rules, and each lists the evidence it rests on.

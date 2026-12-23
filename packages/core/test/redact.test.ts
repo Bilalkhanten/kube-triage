@@ -10,6 +10,24 @@ describe("redactSecrets", () => {
     ["key AKIAABCDEFGHIJKLMNOP leaked", "AKIAABCDEFGHIJKLMNOP"],
     ["jwt eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abcdefghijk", "eyJhbGciOiJIUzI1NiJ9"],
     ["-----BEGIN RSA PRIVATE KEY-----\nMIIB\n-----END RSA PRIVATE KEY-----", "MIIB"],
+    // Credentials that used to pass through. Fake values, assembled so that secret scanners ignore this file.
+    ["dial redis://:s3cretpw@redis:6379 failed", "s3cretpw"],
+    ["connect http://user:p@sswrd@host/x", "sswrd"],
+    ["github_pat_" + "a1B2_".repeat(12), "a1B2_a1B2"],
+    ["glpat-" + "a1B2c".repeat(4), "a1B2ca1B2c"],
+    ["slack xoxb-" + "1234567890-abcdefghij", "abcdefghij"],
+    ["google AIza" + "a1B2c".repeat(7), "a1B2ca1B2c"],
+    ["npm_" + "a1B2c3".repeat(6), "a1B2c3a1B2c3"],
+    ["sk_live_" + "a1B2c3d4".repeat(3), "a1B2c3d4"],
+    ["key sk-proj-" + "a1B2_c3d4-".repeat(3), "a1B2_c3d4"],
+    ["key sk-" + "a1B2c3d4".repeat(5), "a1B2c3d4"],
+    ["-----BEGIN PRIVATE KEY-----\nMIIEvQIBADAN", "MIIEvQIBADAN"],
+    ["Cookie: session=abc123def; theme=dark", "abc123def"],
+    ["Set-Cookie: sid=abc123def; HttpOnly", "abc123def"],
+    ["mysql --password hunter2 -h db", "hunter2"],
+    ['run --client-secret "two words" now', "two words"],
+    ['log: {\\"password\\":\\"hunter2\\"}', "hunter2"],
+    ["Authorization: ApiKey abc123def456", "abc123def456"],
   ])("removes the secret from %j", (input, secret) => {
     const out = redactSecrets(input);
     expect(out).not.toContain(secret);
@@ -27,14 +45,24 @@ describe("redactSecrets", () => {
     ["one long word", "a".repeat(64_000)],
     ["base64 text", "QUJD".repeat(16_000)],
     ["repeated token-like headers", "-eyJ".repeat(16_000)],
+    ["repeated flag prefixes", "--a-".repeat(16_000)],
+    ["repeated cookie names", "cookie:".repeat(9_000)],
+    ["a long run of spaces", " ".repeat(64_000)],
+    ["a key followed by a long run of spaces", "password" + " ".repeat(64_000)],
+    ["a flag followed by a long run of spaces", "--password" + " ".repeat(64_000)],
   ])("handles %s without stalling", (_name, input) => {
     const started = performance.now();
     expect(redactSecrets(input)).toBe(input);
     expect(performance.now() - started).toBeLessThan(1_000);
   });
 
-  it("leaves ordinary text alone", () => {
-    const text = "Back-off restarting failed container web in pod web-1";
+  it.each([
+    "Back-off restarting failed container web in pod web-1",
+    "pod sk-operator-controller-manager-7d9c6b-x2k4q restarted",
+    "GET http://prometheus:9090/api/v1/query?q=up@5m returned 503",
+    "run with --token-file /var/run/token and --no-secret-scan",
+    "missing cookie: none was sent",
+  ])("leaves ordinary text alone: %j", (text) => {
     expect(redactSecrets(text)).toBe(text);
   });
 });

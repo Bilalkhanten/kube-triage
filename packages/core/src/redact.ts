@@ -12,10 +12,27 @@ const VALUE_PATTERNS: RegExp[] = [
   /\b(AKIA|ASIA)[0-9A-Z]{16}\b/g,
   // GitHub tokens
   /\bgh[pousr]_[A-Za-z0-9]{30,}\b/g,
-  // PEM private keys
-  /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g,
-  // user:password@host in URLs
-  /(?<=:\/\/)[^\s/:@]+:[^\s/@]+(?=@)/g,
+  // GitHub fine-grained, GitLab, Slack, Google, npm, Stripe and LLM provider keys
+  /\bgithub_pat_[A-Za-z0-9_]{30,}/g,
+  /\bglpat-[A-Za-z0-9_-]{20,}/g,
+  /\bxox[abposr]-[A-Za-z0-9-]{10,}/g,
+  /\bAIza[A-Za-z0-9_-]{35}/g,
+  /\bnpm_[A-Za-z0-9]{36}\b/g,
+  /\b[sr]k_live_[A-Za-z0-9]{16,}/g,
+  /\bsk-(?:(?:proj|svcacct|ant-api\d\d)-[A-Za-z0-9_-]{20,}|[A-Za-z0-9]{32,})/g,
+  // PEM private keys. One cut off before its END line is redacted to the end of the text.
+  /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g,
+  // user:password@host in URLs. The user may be empty (redis://:password@host) and the password may hold "@".
+  /(?<=:\/\/)[^\s/:@]*:[^\s/@]+(?:@[^\s/@"'?#,]*)*(?=@)/g,
+];
+
+// Here the first group is kept and only what follows it is redacted. These match forwards: a lookbehind
+// across spaces rescans a long run of them from every position.
+const PREFIXED_PATTERNS: RegExp[] = [
+  // Cookie and Set-Cookie headers
+  /(cookie["']?[ \t]*:[ \t]*["']?)[^\s"';=]+=[^\r\n"']*/gi,
+  // Command-line flags such as --password hunter2
+  /((?<![\w-])--(?:[\w-]*-)?(?:password|passwd|secret|token|api-?key)[ \t]+)(?!-)(?:"[^"]*"|'[^']*'|[^\s"';]+)/gi,
 ];
 
 // key=value, key: value, "key":"value" where the key looks sensitive. The key and what follows it are
@@ -23,12 +40,16 @@ const VALUE_PATTERNS: RegExp[] = [
 // large log line could stall the process for seconds.
 const WORD = /(?<![\w.-])[\w.-]+/g;
 const SENSITIVE_WORD = /pass(?:word|wd)?|secret|token|api[-_]?key|authorization|credential|private[-_]?key/i;
-const ASSIGNED_VALUE = /(["']?\s*[:=]\s*(?:(?:Bearer|Basic|Token)\s+)?)("[^"]*"|'[^']*'|[^\s,;&}]+)/iy;
+// The backslashes allow for JSON that was escaped into a string: {\\"password\\":\\"x\\"}.
+const ASSIGNED_VALUE = /(\\?["']?\s*[:=]\s*(?:(?:Bearer|Basic|Token|ApiKey)\s+)?)(\\"[^"]*\\"|"[^"]*"|'[^']*'|[^\s,;&}]+)/iy;
 
 export function redactSecrets(input: string): string {
   let out = input;
   for (const pattern of VALUE_PATTERNS) {
     out = out.replace(pattern, REDACTED);
+  }
+  for (const pattern of PREFIXED_PATTERNS) {
+    out = out.replace(pattern, `$1${REDACTED}`);
   }
   return redactAssignments(out);
 }

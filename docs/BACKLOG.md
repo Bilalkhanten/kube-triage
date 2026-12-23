@@ -70,6 +70,11 @@ test in CI does that.
 - [x] **5b. Redaction must not stall on large input.** A 64 KB log line with no separators took 5 to 6
   seconds to redact (quadratic regex backtracking), blocking the process. *Done when:* unit tests redact
   64 KB adversarial inputs in under a second each with the same results for existing cases.
+- [x] **5c. Redact more credential shapes.** These passed through unchanged: URL passwords with an empty
+  user (`redis://:pw@host`) or containing `@`, GitHub fine-grained, GitLab, Slack, Google, npm, Stripe and
+  `sk-` keys, a private key cut off before its END line, cookie headers, `--password x` style flags, escaped
+  JSON and `Authorization: ApiKey`. *Done when:* a unit test per shape proves the secret is gone and ordinary
+  look-alike text is unchanged. Redaction is still pattern matching: an unlabelled random string is not caught.
 - [x] **6. Ownership chain.** Pods resolve through their ReplicaSet to the owning Deployment (or
   StatefulSet, DaemonSet, Job) via controller owner references, and evidence carries an optional
   `workload`. `groupByWorkload` in core and an "Affected workloads" section in the CLI output group

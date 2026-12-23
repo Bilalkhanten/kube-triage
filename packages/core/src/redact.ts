@@ -29,8 +29,9 @@ const VALUE_PATTERNS: RegExp[] = [
 // Here the first group is kept and only what follows it is redacted. These match forwards: a lookbehind
 // across spaces rescans a long run of them from every position.
 const PREFIXED_PATTERNS: RegExp[] = [
-  // Cookie and Set-Cookie headers
-  /(cookie["']?[ \t]*:[ \t]*["']?)[^\s"';=]+=[^\r\n"']*/gi,
+  // Cookie and Set-Cookie headers. A cookie name cannot hold ":", which also stops it running into the
+  // next "cookie:" of a long line and rescanning the rest each time.
+  /(cookie["']?[ \t]*:[ \t]*["']?)[^\s"';=:,]+=[^\r\n"']*/gi,
   // Command-line flags such as --password hunter2
   /((?<![\w-])--(?:[\w-]*-)?(?:password|passwd|secret|token|api-?key)[ \t]+)(?!-)(?:"[^"]*"|'[^']*'|[^\s"';]+)/gi,
 ];

@@ -67,6 +67,9 @@ test in CI does that.
 - [x] **5. Pod logs with redaction.** (Opt-in, behind `KUBE_TRIAGE_POD_LOGS`.) Add recent log tail (including previous container) to the
   Kubernetes reader, redacted at the boundary, size-capped, as evidence. *Done when:* tests prove
   secrets in logs never reach the timeline and that huge logs are truncated.
+- [x] **5b. Redaction must not stall on large input.** A 64 KB log line with no separators took 5 to 6
+  seconds to redact (quadratic regex backtracking), blocking the process. *Done when:* unit tests redact
+  64 KB adversarial inputs in under a second each with the same results for existing cases.
 - [x] **6. Ownership chain.** Pods resolve through their ReplicaSet to the owning Deployment (or
   StatefulSet, DaemonSet, Job) via controller owner references, and evidence carries an optional
   `workload`. `groupByWorkload` in core and an "Affected workloads" section in the CLI output group

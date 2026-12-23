@@ -16,6 +16,23 @@ describe("redactSecrets", () => {
     expect(out).toContain("[REDACTED]");
   });
 
+  it("redacts every assignment, including one inside a value that is not itself sensitive", () => {
+    const out = redactSecrets('msg="password=aaa1 token: bbb2" db.password=ccc3');
+    for (const secret of ["aaa1", "bbb2", "ccc3"]) expect(out).not.toContain(secret);
+    expect(redactSecrets(out)).toBe(out);
+  });
+
+  // A log line may be tens of kilobytes. These inputs used to take seconds each.
+  it.each([
+    ["one long word", "a".repeat(64_000)],
+    ["base64 text", "QUJD".repeat(16_000)],
+    ["repeated token-like headers", "-eyJ".repeat(16_000)],
+  ])("handles %s without stalling", (_name, input) => {
+    const started = performance.now();
+    expect(redactSecrets(input)).toBe(input);
+    expect(performance.now() - started).toBeLessThan(1_000);
+  });
+
   it("leaves ordinary text alone", () => {
     const text = "Back-off restarting failed container web in pod web-1";
     expect(redactSecrets(text)).toBe(text);

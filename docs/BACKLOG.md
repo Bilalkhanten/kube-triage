@@ -123,6 +123,17 @@ test in CI does that.
   and cannot be called.
 - [x] **9. Runbooks in the MCP and API results.** Return matching runbook ids and titles next to
   each likely cause, and show them in the dashboard. *Done when:* tests cover all three.
+- [x] **9b. Deadline on Kubernetes API requests.** The adapter set no timeout and dropped the caller's
+  `AbortSignal`, leaving only the HTTP library's five minute default on each request. Every request,
+  including the response body and pod log reads, now has a 30 second deadline (`timeoutMs` on
+  `createKubeReader`) and honours the signal. Tested with the real client library against a local
+  server that never answers or stalls mid-body; not run against a live API server here.
+- [ ] **9c. Say when optional Kubernetes evidence is missing.** ReplicaSets, PVCs, HPAs and nodes that
+  cannot be listed (RBAC, a timeout, a server error) are dropped silently, so an empty timeline can
+  read as "no evidence of a problem". *Done when:* a failed optional list is visible in the report
+  (CLI, MCP, API and dashboard) without losing the other evidence, its message is redacted, and an
+  expected `403` for cluster-scoped nodes under namespaced RBAC is worded as a limitation, not a
+  failure. Tests cover a failing and a forbidden list.
 
 ## Release and operations
 

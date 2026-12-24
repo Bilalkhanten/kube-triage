@@ -353,6 +353,9 @@ Credentials are only ever read from the environment, never from arguments or too
 | `loki` | `LOKI_URL`, `LOKI_BEARER_TOKEN`, `LOKI_TENANT_ID` |
 | `github-deploys` | `GITHUB_DEPLOYS_REPO` (`owner/name`), `GITHUB_TOKEN`, `GITHUB_DEPLOYS_ENVIRONMENT`, `GITHUB_API_URL` |
 
+Each Kubernetes API request has a 30 second deadline. If pods or events miss it, the report lists the Kubernetes source
+as failed; the optional lists (ReplicaSets, claims, autoscalers, nodes) are currently left out without saying so.
+
 `KUBE_TRIAGE_DISABLE=loki,github-deploys` skips connectors by name. `KUBE_TRIAGE_RUNBOOKS=<dir>` sets the runbook directory.
 
 **Tracing** is off by default. Set `OTEL_EXPORTER_OTLP_ENDPOINT` (or `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`) and the CLI,

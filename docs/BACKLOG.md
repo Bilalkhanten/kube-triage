@@ -128,12 +128,16 @@ test in CI does that.
   including the response body and pod log reads, now has a 30 second deadline (`timeoutMs` on
   `createKubeReader`) and honours the signal. Tested with the real client library against a local
   server that never answers or stalls mid-body; not run against a live API server here.
-- [ ] **9c. Say when optional Kubernetes evidence is missing.** ReplicaSets, PVCs, HPAs and nodes that
+- [x] **9c. Say when optional Kubernetes evidence is missing.** ReplicaSets, PVCs, HPAs and nodes that
   cannot be listed (RBAC, a timeout, a server error) are dropped silently, so an empty timeline can
   read as "no evidence of a problem". *Done when:* a failed optional list is visible in the report
   (CLI, MCP, API and dashboard) without losing the other evidence, its message is redacted, and an
   expected `403` for cluster-scoped nodes under namespaced RBAC is worded as a limitation, not a
-  failure. Tests cover a failing and a forbidden list.
+  failure. Tests cover a failing and a forbidden list. *Result:* connectors report gaps through
+  `CollectOptions.reportGap`; the timeline carries them as `gaps` (`failed` or `limitation`), shown by the
+  CLI, MCP, API and dashboard, and an empty report with a failed check is no longer worded or titled as
+  healthy. Tested with fake readers, the real client library against a local server answering 403,
+  PostgreSQL 16 and the browser tests (run locally). Not run on a live cluster.
 
 ## Release and operations
 

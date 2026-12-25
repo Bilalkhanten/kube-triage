@@ -26,7 +26,7 @@ function clock(iso: string): string {
 
 /** Plain-text timeline. Hypotheses cite evidence by its [number] in the list above. */
 export function renderTimeline(timeline: Timeline, { color, runbooks = [], aiSummary }: RenderOptions): string {
-  const { scope, entries, hypotheses, errors } = timeline;
+  const { scope, entries, hypotheses, errors, gaps = [] } = timeline;
   const lines: string[] = [];
   const target = scope.service ? `${scope.namespace}/${scope.service}` : scope.namespace;
   const minutes = Math.round((Date.parse(scope.to) - Date.parse(scope.from)) / 60_000);
@@ -85,6 +85,16 @@ export function renderTimeline(timeline: Timeline, { color, runbooks = [], aiSum
   if (errors.length > 0) {
     lines.push("", paint(color, "yellow", "Some sources could not be read, so this picture is incomplete:"));
     for (const err of errors) lines.push(`  ${err.source}: ${err.message}`);
+  }
+  const failed = gaps.filter((g) => g.kind === "failed");
+  if (failed.length > 0) {
+    lines.push("", paint(color, "yellow", "Some checks could not run, so evidence may be missing:"));
+    for (const g of failed) lines.push(`  ${g.source}: ${g.message}`);
+  }
+  const limitations = gaps.filter((g) => g.kind === "limitation");
+  if (limitations.length > 0) {
+    lines.push("", paint(color, "dim", "Limitations of this run:"));
+    for (const g of limitations) lines.push(`  ${g.source}: ${g.message}`);
   }
   return lines.join("\n") + "\n";
 }

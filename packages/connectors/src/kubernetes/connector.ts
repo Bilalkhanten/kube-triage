@@ -39,18 +39,31 @@ export class KubernetesConnector implements Connector {
   }
 
   async collect(scope: InvestigationScope, options: CollectOptions = {}): Promise<Evidence[]> {
-    // Extra context: if these cannot be listed (for example RBAC), keep the rest.
-    const optional = (list: ((ns: string, signal?: AbortSignal) => Promise<unknown[]>) | undefined) =>
-      list ? list(scope.namespace, options.signal).catch(() => []) : Promise.resolve([]);
+    // Extra context: if these cannot be listed (for example RBAC), keep the rest and say what is missing.
+    const optional = (list: ((ns: string, signal?: AbortSignal) => Promise<unknown[]>) | undefined, missing: string) =>
+      list
+        ? list(scope.namespace, options.signal).catch((error: unknown) => {
+            options.reportGap?.({ kind: "failed", message: `${missing}: ${describeApiError(error)}` });
+            return [];
+          })
+        : Promise.resolve([]);
     const [rawPods, rawEvents, rawReplicaSets, rawPvcs, rawHpas, rawNodes] = await Promise.all([
       this.reader.listPods(scope.namespace, options.signal),
       this.reader.listEvents(scope.namespace, options.signal),
-      // Ownership is extra context: if ReplicaSets cannot be listed (for example RBAC), keep the rest.
-      optional(this.reader.listReplicaSets?.bind(this.reader)),
-      optional(this.reader.listPersistentVolumeClaims?.bind(this.reader)),
-      optional(this.reader.listHorizontalPodAutoscalers?.bind(this.reader)),
-      // Nodes are cluster-scoped and may be forbidden when RBAC is namespaced; that only drops this evidence.
-      this.reader.listNodes ? this.reader.listNodes(options.signal).catch(() => []) : Promise.resolve([]),
+      optional(this.reader.listReplicaSets?.bind(this.reader), "Could not list ReplicaSets, so pods may not be grouped under their Deployment"),
+      optional(this.reader.listPersistentVolumeClaims?.bind(this.reader), "Could not list PersistentVolumeClaims, so Pending claims were not checked"),
+      optional(this.reader.listHorizontalPodAutoscalers?.bind(this.reader), "Could not list HorizontalPodAutoscalers, so autoscalers at their maximum were not checked"),
+      this.reader.listNodes
+        ? this.reader.listNodes(options.signal).catch((error: unknown) => {
+            // Nodes are cluster-scoped, so being refused is normal when RBAC is limited to namespaces.
+            options.reportGap?.(
+              statusOf(error) === 403
+                ? { kind: "limitation", message: "Node pressure was not checked: this identity may not list nodes, which is expected when RBAC is limited to namespaces." }
+                : { kind: "failed", message: `Could not list nodes, so node pressure was not checked: ${describeApiError(error)}` },
+            );
+            return [];
+          })
+        : Promise.resolve([]),
     ]);
     const pvcs = rawPvcs.flatMap((r) => {
       const parsed = PvcSchema.safeParse(r);
@@ -126,6 +139,31 @@ export class KubernetesConnector implements Connector {
     }
     return out;
   }
+}
+
+/** The HTTP status of a failed API call, when the client library provides one. */
+function statusOf(error: unknown): number | undefined {
+  const code = (error as { code?: unknown } | null)?.code;
+  return typeof code === "number" ? code : undefined;
+}
+
+/**
+ * A short reason for a failed API call. The client library's message holds the whole response,
+ * headers included, so only the status and the API server's own message are kept.
+ */
+function describeApiError(error: unknown): string {
+  const status = statusOf(error);
+  if (status === undefined) return redactSecrets(error instanceof Error ? error.message : String(error));
+  let body = (error as { body?: unknown }).body;
+  if (typeof body === "string") {
+    try {
+      body = JSON.parse(body);
+    } catch {
+      body = undefined;
+    }
+  }
+  const message = (body as { message?: unknown } | null | undefined)?.message;
+  return typeof message === "string" ? `HTTP ${status}: ${redactSecrets(message)}` : `HTTP ${status}`;
 }
 
 type Workload = { kind: string; name: string };

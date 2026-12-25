@@ -8,7 +8,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createKubeReader, KubernetesConnector, type KubeReader } from "../src/kubernetes/index.js";
 
 /** The real client library against a local stand-in for the API server. */
-type Mode = "answer" | "silent" | "stall-body";
+type Mode = "answer" | "silent" | "stall-body" | "forbid-optional";
 
 let mode: Mode = "answer";
 let requests: string[] = [];
@@ -18,6 +18,11 @@ let kubeconfigPath: string;
 
 function respond(res: ServerResponse, url: string): void {
   if (mode === "silent") return;
+  if (mode === "forbid-optional" && !/\/(pods|events)(\?|$)/.test(url)) {
+    res.writeHead(403, { "content-type": "application/json" });
+    res.end(JSON.stringify({ apiVersion: "v1", kind: "Status", status: "Failure", reason: "Forbidden", code: 403, message: `forbidden: ${url.split("/").pop()}` }));
+    return;
+  }
   const isLog = url.includes("/log");
   res.writeHead(200, { "content-type": isLog ? "text/plain" : "application/json" });
   if (mode === "stall-body") {
@@ -101,4 +106,17 @@ it("an API server that never answers is reported as a connector error", async ()
     [new KubernetesConnector({ reader: reader(200) })],
   );
   expect(timeline.errors).toEqual([{ source: "kubernetes", message: expect.stringContaining("did not answer within 200 ms") }]);
+});
+
+describe("refused optional lists, through the real client library", () => {
+  it("reports the API server's status and message only, with nodes as a limitation", async () => {
+    mode = "forbid-optional";
+    const timeline = await investigate({ namespace: "shop", from: "2026-01-01T10:00:00Z", to: "2026-01-01T11:00:00Z" }, [
+      new KubernetesConnector({ reader: createKubeReader({ kubeconfigPath }) }),
+    ]);
+    expect(timeline.errors).toEqual([]);
+    expect(timeline.gaps?.map((g) => g.kind).sort()).toEqual(["failed", "failed", "failed", "limitation"]);
+    expect(timeline.gaps?.map((g) => g.message).join("\n")).toContain("Pending claims were not checked: HTTP 403: forbidden: persistentvolumeclaims");
+    expect(JSON.stringify(timeline.gaps)).not.toContain("content-type");
+  });
 });

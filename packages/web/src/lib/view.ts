@@ -66,6 +66,18 @@ export function aiSummaryView(timeline: Timeline, aiSummary?: AiSummary): AiSumm
   };
 }
 
+export interface GapView {
+  /** Checks that should have run and did not. */
+  failed: string[];
+  /** Expected restrictions of this deployment. */
+  limitations: string[];
+}
+
+export function gapView(timeline: Timeline): GapView {
+  const of = (kind: "failed" | "limitation") => (timeline.gaps ?? []).filter((g) => g.kind === kind).map((g) => `${g.source}: ${g.message}`);
+  return { failed: of("failed"), limitations: of("limitation") };
+}
+
 /** "10:20:00", always UTC so a shared screen reads the same for everyone. */
 export function clock(iso: string): string {
   return new Date(iso).toISOString().slice(11, 19);

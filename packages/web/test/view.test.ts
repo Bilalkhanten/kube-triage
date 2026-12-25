@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildTimeline, type EvidenceInput } from "@kube-triage/core";
-import { aiSummaryView, clock, dateTime, hypothesisCards, timelineRows, workloadRows } from "../src/lib/view.js";
+import { aiSummaryView, clock, dateTime, gapView, hypothesisCards, timelineRows, workloadRows } from "../src/lib/view.js";
 
 const scope = { namespace: "shop", from: "2026-01-01T10:00:00Z", to: "2026-01-01T11:00:00Z" };
 const ev = (id: string, at: string, tags: string[] = [], severity: EvidenceInput["severity"] = "warning"): EvidenceInput => ({
@@ -93,5 +93,16 @@ describe("workloadRows", () => {
 
   it("is empty when nothing has an owner", () => {
     expect(workloadRows(buildTimeline({ scope, evidence: [ev("x", "2026-01-01T10:30:00Z")] }))).toEqual([]);
+  });
+});
+
+describe("gapView", () => {
+  it("separates failed checks from limitations, and is empty for timelines without gaps", () => {
+    expect(gapView(buildTimeline({ scope, evidence: [] }))).toEqual({ failed: [], limitations: [] });
+    const gaps = [
+      { source: "kubernetes", kind: "failed" as const, message: "claims" },
+      { source: "kubernetes", kind: "limitation" as const, message: "nodes" },
+    ];
+    expect(gapView(buildTimeline({ scope, evidence: [], gaps }))).toEqual({ failed: ["kubernetes: claims"], limitations: ["kubernetes: nodes"] });
   });
 });

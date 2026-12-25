@@ -49,4 +49,8 @@ export const TIMELINE = {
     },
   ],
   errors: [],
+  gaps: [
+    { source: "kubernetes", kind: "failed", message: "Could not list PersistentVolumeClaims, so Pending claims were not checked: HTTP 500" },
+    { source: "kubernetes", kind: "limitation", message: "Node pressure was not checked: this identity may not list nodes, which is expected when RBAC is limited to namespaces." },
+  ],
 };

@@ -269,8 +269,8 @@ kube-triage/
   rate limits, the concurrency cap, retention and audit anchoring.
 - **The dashboard** was built and viewed in a real browser (light, dark and phone width) against the
   API running on real PostgreSQL, and its standalone build was run as a non-root user on a
-  read-only filesystem. A Playwright test (`packages/web/e2e`, seven tests: list, detail, affected workloads,
-  unreachable API, 404s, phone-width overflow) runs in the `dashboard-e2e` CI job against PostgreSQL 16, the built API and the
+  read-only filesystem. A Playwright test (`packages/web/e2e`, nine tests: list, detail, affected workloads,
+  AI summary label, checks that did not run, unreachable API, 404s, phone-width overflow) runs in the `dashboard-e2e` CI job against PostgreSQL 16, the built API and the
   built dashboard, and has passed twice (CI #26 and #27).
 - **The Helm chart** is covered by static tests (read-only RBAC, every referenced value exists, balanced
   template blocks, secure defaults). `helm lint`, `helm template` and the image builds run in CI; they
@@ -332,7 +332,8 @@ kube-triage investigate -n <namespace> [-s <service>] [options]
 | `1` | it could not start: no data source configured, or an option is invalid |
 | `2` | it ran but **every** source failed, so nothing was actually investigated; the report lists why |
 
-A report with no evidence and a failed source never says "no evidence of a problem", because it could not look.
+A report with no evidence and a failed source or check never says an unqualified "no evidence of a problem",
+because it could not look everywhere.
 Kubernetes is only used when there is somewhere to connect: `--kubeconfig`, `$KUBECONFIG`, `~/.kube/config`, or
 running inside a cluster.
 
@@ -354,7 +355,11 @@ Credentials are only ever read from the environment, never from arguments or too
 | `github-deploys` | `GITHUB_DEPLOYS_REPO` (`owner/name`), `GITHUB_TOKEN`, `GITHUB_DEPLOYS_ENVIRONMENT`, `GITHUB_API_URL` |
 
 Each Kubernetes API request has a 30 second deadline. If pods or events miss it, the report lists the Kubernetes source
-as failed; the optional lists (ReplicaSets, claims, autoscalers, nodes) are currently left out without saying so.
+as failed. If an optional list fails (ReplicaSets, claims, autoscalers, nodes), the other evidence is kept and the CLI,
+the MCP result (`gaps`), the API and the dashboard say what was not checked, with a short redacted reason. A `403` on
+listing nodes is shown as a limitation, not a failure, because it is expected when RBAC is limited to namespaces.
+Tested with fake readers and the real client library against a local stand-in server, not on a live cluster with
+restricted RBAC.
 
 `KUBE_TRIAGE_DISABLE=loki,github-deploys` skips connectors by name. `KUBE_TRIAGE_RUNBOOKS=<dir>` sets the runbook directory.
 

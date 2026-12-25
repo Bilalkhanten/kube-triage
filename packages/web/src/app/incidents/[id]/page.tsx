@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { emptyTimelineMessage } from "@kube-triage/core";
 import { Badge } from "../../../components/badge";
 import { getIncident } from "../../../lib/api";
-import { aiSummaryView, CONFIDENCE_CLASSES, dateTime, hypothesisCards, timelineRows, TONE_CLASSES, TONE_LABEL, workloadRows } from "../../../lib/view";
+import { aiSummaryView, CONFIDENCE_CLASSES, dateTime, gapView, hypothesisCards, timelineRows, TONE_CLASSES, TONE_LABEL, workloadRows } from "../../../lib/view";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +16,7 @@ export default async function IncidentPage({ params }: { params: Promise<{ id: s
   const causes = hypothesisCards(incident.timeline, incident.runbooks);
   const workloads = workloadRows(incident.timeline);
   const ai = aiSummaryView(incident.timeline, incident.aiSummary);
+  const gaps = gapView(incident.timeline);
   const target = incident.service ? `${incident.namespace}/${incident.service}` : incident.namespace;
 
   return (
@@ -41,6 +42,28 @@ export default async function IncidentPage({ params }: { params: Promise<{ id: s
               <li key={e.source}>
                 <span className="font-mono">{e.source}</span>: {e.message}
               </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {gaps.failed.length > 0 && (
+        <div role="alert" className="mt-6 rounded-md border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
+          <p className="font-medium">Some checks could not run, so evidence may be missing.</p>
+          <ul className="mt-1 list-disc pl-5">
+            {gaps.failed.map((g, i) => (
+              <li key={i} className="break-words">{g}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {gaps.limitations.length > 0 && (
+        <div className="mt-6 text-sm text-slate-600 dark:text-slate-400">
+          <p className="font-medium">Limitations of this investigation</p>
+          <ul className="mt-1 list-disc pl-5">
+            {gaps.limitations.map((g, i) => (
+              <li key={i} className="break-words">{g}</li>
             ))}
           </ul>
         </div>

@@ -245,3 +245,29 @@ describe("AI summary", () => {
   });
 });
 
+
+describe("evidence gaps", () => {
+  const gappy: Connector = {
+    name: "kubernetes",
+    collect: async (_scope, options) => {
+      options?.reportGap?.({ kind: "failed", message: "Could not list PersistentVolumeClaims: HTTP 500" });
+      options?.reportGap?.({ kind: "limitation", message: "Node pressure was not checked." });
+      return [];
+    },
+  };
+
+  it("lists failed checks and limitations separately and does not claim all is well", async () => {
+    const r = run(["investigate", "-n", "shop"], { buildConnectors: () => [gappy] });
+    await expect(r.parse()).resolves.toBeDefined(); // the source answered, so this is not exit code 2
+    const text = r.output();
+    expect(text).toContain("Some checks could not run, so evidence may be missing:\n  kubernetes: Could not list PersistentVolumeClaims: HTTP 500");
+    expect(text).toContain("Limitations of this run:\n  kubernetes: Node pressure was not checked.");
+    expect(text).toContain("does not mean nothing is wrong");
+  });
+
+  it("includes them in --json", async () => {
+    const r = run(["investigate", "-n", "shop", "--json"], { buildConnectors: () => [gappy] });
+    await r.parse();
+    expect(JSON.parse(r.output()).gaps.map((g: { kind: string }) => g.kind)).toEqual(["failed", "limitation"]);
+  });
+});

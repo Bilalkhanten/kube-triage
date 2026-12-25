@@ -20,11 +20,20 @@ export function runbookRefs(hypotheses: Hypothesis[], runbooks: Runbook[]): Runb
 }
 
 /**
+ * True when part of what should have been looked at was not, so finding nothing proves nothing.
+ * Expected limitations of a deployment do not count.
+ */
+export function isIncomplete(timeline: Pick<Timeline, "errors" | "gaps">): boolean {
+  return timeline.errors.length > 0 || (timeline.gaps ?? []).some((g) => g.kind === "failed");
+}
+
+/**
  * What to say when the timeline has no evidence. "No evidence of a problem" is only true when every
  * source could be read; if some could not, an empty timeline says nothing about the system.
  */
-export function emptyTimelineMessage(timeline: Pick<Timeline, "errors">): string {
-  return timeline.errors.length === 0
-    ? "No evidence of a problem was found in this window."
-    : "No evidence was found, but some sources could not be read (see below), so this does not mean nothing is wrong.";
+export function emptyTimelineMessage(timeline: Pick<Timeline, "errors" | "gaps">): string {
+  if (timeline.errors.length > 0) return "No evidence was found, but some sources could not be read (see below), so this does not mean nothing is wrong.";
+  if (isIncomplete(timeline)) return "No evidence was found, but some checks could not run (see below), so this does not mean nothing is wrong.";
+  if (timeline.gaps?.length) return "No evidence of a problem was found in what could be checked (see below).";
+  return "No evidence of a problem was found in this window.";
 }

@@ -99,6 +99,26 @@ describe.skipIf(!DATABASE_URL)("HTTP API", () => {
     expect(JSON.stringify(body)).not.toContain("hunter2");
   });
 
+  it("stores failed checks with the incident and does not title an empty one as healthy", async () => {
+    const gappy: Connector = {
+      name: "kubernetes",
+      collect: async (_scope, options) => {
+        options?.reportGap?.({ kind: "failed", message: "Could not list nodes: password=hunter2xyz" });
+        return [];
+      },
+    };
+    connectors = [gappy];
+    try {
+      const created = (await investigate({ namespace: "shop" })).json();
+      expect(created.title).toBe("Incomplete investigation of shop, no evidence found");
+      const read = await app.inject({ method: "GET", url: `/v1/incidents/${created.id}`, headers: as(viewer) });
+      expect(read.json().timeline.gaps).toEqual([{ source: "kubernetes", kind: "failed", message: expect.stringContaining("Could not list nodes") }]);
+      expect(read.body).not.toContain("hunter2xyz");
+    } finally {
+      connectors = [oomConnector];
+    }
+  });
+
   it("lists affected workloads on the incident detail", async () => {
     const owned: Connector = {
       name: "kubernetes",

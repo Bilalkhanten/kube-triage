@@ -3,6 +3,7 @@ import { redactValue } from "./redact.js";
 import type {
   ConnectorError,
   Evidence,
+  EvidenceGap,
   EvidenceInput,
   InvestigationScope,
   Severity,
@@ -16,6 +17,7 @@ export interface BuildTimelineInput {
   scope: InvestigationScope;
   evidence: EvidenceInput[];
   errors?: ConnectorError[];
+  gaps?: EvidenceGap[];
   now?: Date;
 }
 
@@ -23,7 +25,7 @@ export interface BuildTimelineInput {
  * Validates, redacts, deduplicates (by id, latest observation wins) and orders evidence,
  * then derives hypotheses from it.
  */
-export function buildTimeline({ scope, evidence, errors = [], now = new Date() }: BuildTimelineInput): Timeline {
+export function buildTimeline({ scope, evidence, errors = [], gaps = [], now = new Date() }: BuildTimelineInput): Timeline {
   const byId = new Map<string, Evidence>();
   for (const raw of evidence) {
     const parsed = EvidenceSchema.parse(raw);
@@ -45,5 +47,6 @@ export function buildTimeline({ scope, evidence, errors = [], now = new Date() }
     entries,
     hypotheses: deriveHypotheses(entries),
     errors: errors.map((e) => redactValue(e)),
+    ...(gaps.length > 0 ? { gaps: gaps.map((g) => redactValue(g)) } : {}),
   };
 }

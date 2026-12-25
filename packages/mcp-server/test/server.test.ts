@@ -196,3 +196,21 @@ describe("AI summary in the investigate result", () => {
   });
 });
 
+
+describe("evidence gaps", () => {
+  it("are part of the investigate result, redacted", async () => {
+    const connector: Connector = {
+      name: "kubernetes",
+      collect: async (_scope, options) => {
+        options?.reportGap?.({ kind: "failed", message: "Could not list nodes: password=hunter2xyz" });
+        return [evidence()];
+      },
+    };
+    const client = await connect([connector]);
+    const body = text(await client.callTool({ name: "investigate", arguments: { namespace: "shop" } }));
+    const parsed = JSON.parse(body);
+    expect(parsed.entries).toHaveLength(1);
+    expect(parsed.gaps).toEqual([{ source: "kubernetes", kind: "failed", message: expect.stringContaining("Could not list nodes") }]);
+    expect(body).not.toContain("hunter2xyz");
+  });
+});

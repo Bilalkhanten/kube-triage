@@ -41,6 +41,13 @@ test("the detail page shows the AI summary labelled as unverified", async ({ pag
   await expect(section.getByText("[1]")).toBeVisible();
 });
 
+test("the detail page says which checks did not run", async ({ page }) => {
+  await page.goto(`${web}/incidents/${INCIDENT_ID}`);
+  await expect(page.getByRole("alert").filter({ hasText: "Some checks could not run" })).toContainText("Pending claims were not checked");
+  await expect(page.getByText("Limitations of this investigation")).toBeVisible();
+  await expect(page.getByText("Node pressure was not checked")).toBeVisible();
+});
+
 test("an unreachable API shows the error page and leaks no detail", async ({ page }) => {
   await page.goto(webDown);
   await expect(page.getByRole("heading", { name: "Cannot load incidents" })).toBeVisible();

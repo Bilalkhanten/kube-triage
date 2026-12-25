@@ -1,4 +1,4 @@
-import { affectedWorkloads, investigate, parseDuration, redactSecrets, runbookRefs, summarizeTimeline, type Connector, type Runbook, type Severity, type Summarizer, type Timeline, type Tracer } from "@kube-triage/core";
+import { affectedWorkloads, investigate, isIncomplete, parseDuration, redactSecrets, runbookRefs, summarizeTimeline, type Connector, type Runbook, type Severity, type Summarizer, type Timeline, type Tracer } from "@kube-triage/core";
 import { and, desc, eq, lt } from "drizzle-orm";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -85,7 +85,8 @@ function titleFor(timeline: Timeline): string {
   const target = timeline.scope.service ? `${timeline.scope.namespace}/${timeline.scope.service}` : timeline.scope.namespace;
   const top = timeline.hypotheses[0];
   if (top) return `${top.title} (${target})`;
-  return timeline.entries.length > 0 ? `${timeline.entries.length} observations in ${target}` : `No problems found in ${target}`;
+  if (timeline.entries.length > 0) return `${timeline.entries.length} observations in ${target}`;
+  return isIncomplete(timeline) ? `Incomplete investigation of ${target}, no evidence found` : `No problems found in ${target}`;
 }
 
 function summary(row: IncidentRow) {

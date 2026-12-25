@@ -72,6 +72,17 @@ export const ConnectorErrorSchema = z.object({
 });
 export type ConnectorError = z.infer<typeof ConnectorErrorSchema>;
 
+/**
+ * Something a source that otherwise answered could not check. `failed` is a problem to look into;
+ * `limitation` is an expected restriction of how the tool is deployed.
+ */
+export const EvidenceGapSchema = z.object({
+  source: z.string(),
+  kind: z.enum(["failed", "limitation"]),
+  message: z.string(),
+});
+export type EvidenceGap = z.infer<typeof EvidenceGapSchema>;
+
 export const TimelineSchema = z.object({
   scope: InvestigationScopeSchema,
   generatedAt: z.iso.datetime({ offset: true }),
@@ -80,5 +91,7 @@ export const TimelineSchema = z.object({
   hypotheses: z.array(HypothesisSchema),
   /** Connectors that failed. A partial timeline is still returned. */
   errors: z.array(ConnectorErrorSchema),
+  /** Checks that could not run although their source answered. Absent when there are none. */
+  gaps: z.array(EvidenceGapSchema).optional(),
 });
 export type Timeline = z.infer<typeof TimelineSchema>;

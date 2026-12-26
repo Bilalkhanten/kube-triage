@@ -164,6 +164,6 @@ describe("PromQL construction", () => {
   it("scopes checks to the namespace and service", () => {
     const [restarts] = defaultChecks({ namespace: "shop", service: "check.out" });
     expect(restarts?.promql).toContain('namespace="shop"');
-    expect(restarts?.promql).toContain('pod=~"check\\\\.out.*"');
+    expect(restarts?.promql).toContain('pod=~"check\\\\.out(-.*)?"');
   });
 });

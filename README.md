@@ -314,7 +314,7 @@ kube-triage/
 kube-triage investigate -n <namespace> [-s <service>] [options]
 
   -n, --namespace <ns>       Kubernetes namespace to investigate (validated as a DNS-1123 label)
-  -s, --service <name>       limit to one service (pod name prefix or app label)
+  -s, --service <name>       limit to one service (pods named <name> or <name>-*)
       --since <dur>          how far back to look: 30m (default) | 2h | 1d
       --prometheus-url <u>   Prometheus base URL (or PROMETHEUS_URL)
       --loki-url <u>         Loki base URL (or LOKI_URL)
@@ -325,6 +325,10 @@ kube-triage investigate -n <namespace> [-s <service>] [options]
       --json                 machine-readable timeline
       --no-color
 ```
+
+With `--service`, Prometheus, Loki and Kubernetes take pods named `<name>` or `<name>-*`, so `api` does
+not take in `apiserver`; Kubernetes also takes pods whose `app` or `app.kubernetes.io/name` label is the
+name. A firing alert is left out only when it names a pod or workload that is not the service's.
 
 | Exit | Meaning |
 | --- | --- |

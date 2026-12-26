@@ -1,4 +1,5 @@
 import { redactValue, type Connector, type CollectOptions, type Evidence, type InvestigationScope } from "@kube-triage/core";
+import { isServiceName } from "../service.js";
 import { defaultChecks, type Check } from "./checks.js";
 import { PrometheusClient, type PrometheusClientOptions, type RangeSeries } from "./client.js";
 
@@ -43,7 +44,7 @@ export class PrometheusConnector implements Connector {
   private async collectAlerts(scope: InvestigationScope, signal?: AbortSignal): Promise<Evidence[]> {
     const alerts = await this.client.alerts(signal);
     return alerts
-      .filter((a) => a.state === "firing" && a.labels["namespace"] === scope.namespace)
+      .filter((a) => a.state === "firing" && a.labels["namespace"] === scope.namespace && concernsService(a.labels, scope.service))
       .map((a) => {
         const name = a.labels["alertname"] ?? "unknown";
         const subject = a.labels["pod"] ?? a.labels["service"] ?? a.labels["deployment"] ?? scope.namespace;
@@ -61,6 +62,19 @@ export class PrometheusConnector implements Connector {
         } satisfies Evidence;
       });
   }
+}
+
+/** Labels that name the pod or workload an alert is about. */
+const WORKLOAD_LABELS = ["pod", "deployment", "statefulset", "daemonset"];
+
+/**
+ * Drops an alert only when it names a pod or workload and nothing it names belongs to the service.
+ * One that names none cannot be attributed, so it stays: a namespace-wide alert still matters. The
+ * `service` label can keep an alert but never drop one, as it often names the scrape job instead.
+ */
+function concernsService(labels: Record<string, string>, service: string | undefined): boolean {
+  if (!service || !WORKLOAD_LABELS.some((label) => labels[label])) return true;
+  return [...WORKLOAD_LABELS, "service"].some((label) => isServiceName(labels[label] ?? "", service));
 }
 
 function breaches(check: Check, value: number): boolean {

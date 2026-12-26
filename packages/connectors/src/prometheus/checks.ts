@@ -1,4 +1,5 @@
 import type { Severity } from "@kube-triage/core";
+import { serviceNamePattern } from "../service.js";
 
 export interface Check {
   id: string;
@@ -20,10 +21,6 @@ export function escapeLabelValue(value: string): string {
   return value.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\n");
 }
 
-function escapeRegex(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
 /**
  * Checks that rely only on kube-state-metrics and cAdvisor, so they work on most clusters.
  * Application-level checks (error rate, latency) depend on how a service is instrumented
@@ -31,7 +28,7 @@ function escapeRegex(value: string): string {
  */
 export function defaultChecks(scope: { namespace: string; service?: string | undefined }): Check[] {
   const ns = escapeLabelValue(scope.namespace);
-  const podMatcher = scope.service ? `,pod=~"${escapeLabelValue(escapeRegex(scope.service))}.*"` : "";
+  const podMatcher = scope.service ? `,pod=~"${escapeLabelValue(serviceNamePattern(scope.service))}"` : "";
   const sel = `namespace="${ns}"${podMatcher}`;
   const container = `${sel},container!="",container!="POD"`;
 

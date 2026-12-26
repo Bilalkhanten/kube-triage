@@ -1,6 +1,7 @@
 import { type CollectOptions, type Connector, type Evidence, type InvestigationScope } from "@kube-triage/core";
 import { ERROR_PATTERN, logPatternEvidence } from "../logs.js";
 import { escapeLabelValue } from "../prometheus/checks.js";
+import { serviceNamePattern } from "../service.js";
 import { LokiClient, type LokiClientOptions } from "./client.js";
 
 export interface LokiConnectorOptions extends LokiClientOptions {
@@ -47,11 +48,7 @@ export class LokiConnector implements Connector {
 
   private logql(scope: InvestigationScope): string {
     const ns = escapeLabelValue(scope.namespace);
-    const pod = scope.service ? `,${this.podLabel}=~"${escapeLabelValue(escapeRegex(scope.service))}.*"` : "";
+    const pod = scope.service ? `,${this.podLabel}=~"${escapeLabelValue(serviceNamePattern(scope.service))}"` : "";
     return `{${this.namespaceLabel}="${ns}"${pod}} |~ "${ERROR_PATTERN}"`;
   }
-}
-
-function escapeRegex(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }

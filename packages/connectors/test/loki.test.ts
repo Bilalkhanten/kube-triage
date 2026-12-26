@@ -93,7 +93,7 @@ describe("LokiConnector", () => {
     expect(calls[0]?.method).toBe("GET");
     expect(() => assertReadOnlyLokiPath(calls[0]!.path)).not.toThrow();
     expect(calls[0]?.query).toContain('namespace="shop"');
-    expect(calls[0]?.query).toContain('pod=~"checkout.*"');
+    expect(calls[0]?.query).toContain('pod=~"checkout(-.*)?"');
     expect(calls[0]?.headers.get("x-scope-orgid")).toBe("team-a");
   });
 });

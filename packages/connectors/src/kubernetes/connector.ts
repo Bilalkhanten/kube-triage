@@ -1,5 +1,6 @@
 import { redactSecrets, redactValue, type CollectOptions, type Connector, type Evidence, type InvestigationScope, type Severity } from "@kube-triage/core";
 import { looksLikeError, logPatternEvidence, type LogEntry } from "../logs.js";
+import { isServiceName } from "../service.js";
 import { EventSchema, HpaSchema, NodeSchema, PodSchema, PvcSchema, ReplicaSetSchema, type Hpa, type KubeEvent, type KubeNode, type KubeReader, type Pod, type Pvc, type ReplicaSet } from "./reader.js";
 
 const WAITING_REASONS: Record<string, { tags: string[]; severity: Severity }> = {
@@ -237,8 +238,7 @@ async function readWithFallback(read: LogRead, request: Parameters<LogRead>[0], 
 function matchesService(name: string, labels: Record<string, string> | undefined, service?: string): boolean {
   if (!service) return true;
   return (
-    name === service ||
-    name.startsWith(`${service}-`) ||
+    isServiceName(name, service) ||
     labels?.["app"] === service ||
     labels?.["app.kubernetes.io/name"] === service
   );

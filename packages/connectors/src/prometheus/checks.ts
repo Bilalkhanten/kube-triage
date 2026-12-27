@@ -47,9 +47,10 @@ export function defaultChecks(scope: { namespace: string; service?: string | und
     {
       id: "cpu-throttling",
       title: "CPU throttling ratio",
+      // Each container against its own periods, then the worst one: busy sidecars must not dilute it.
       promql:
-        `sum by (pod) (rate(container_cpu_cfs_throttled_periods_total{${container}}[5m]))` +
-        ` / sum by (pod) (rate(container_cpu_cfs_periods_total{${container}}[5m]))`,
+        `max by (pod) (sum by (pod, container) (rate(container_cpu_cfs_throttled_periods_total{${container}}[5m]))` +
+        ` / sum by (pod, container) (rate(container_cpu_cfs_periods_total{${container}}[5m])))`,
       comparator: ">",
       threshold: 0.25,
       severity: "warning",
@@ -60,9 +61,10 @@ export function defaultChecks(scope: { namespace: string; service?: string | und
     {
       id: "memory-near-limit",
       title: "Memory use as a fraction of its limit",
+      // Each container against its own limit, then the worst one. A container with no limit drops out.
       promql:
-        `max by (pod) (container_memory_working_set_bytes{${container}})` +
-        ` / max by (pod) (kube_pod_container_resource_limits{${sel},resource="memory"})`,
+        `max by (pod) (max by (pod, container) (container_memory_working_set_bytes{${container}})` +
+        ` / max by (pod, container) (kube_pod_container_resource_limits{${sel},resource="memory"}))`,
       comparator: ">",
       threshold: 0.9,
       severity: "warning",

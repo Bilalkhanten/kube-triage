@@ -235,7 +235,7 @@ kube-triage/
 | --- | --- | --- |
 | `ci.yml` | install, build, typecheck, tests, web build, CLI and MCP smoke, no-cluster quickstart | PostgreSQL 16 service |
 | `demo.yml` | the CLI finds three broken apps and a failing log line on a live cluster | kind, Prometheus, kube-state-metrics |
-| `live.yml` | Loki and GitHub connectors against the real services | Loki 3.4.2 (digest-pinned), GitHub API |
+| `live.yml` | Loki and GitHub connectors against the real services, CLI spans to a collector, default Prometheus checks in `promtool` | Loki 3.4.2 and Prometheus 3.5.0 (digest-pinned), GitHub API |
 | `e2e.yml` | dashboard in a real browser | PostgreSQL 16, built API and dashboard |
 | `chart.yml` | `helm lint` and `helm template` | the Helm chart |
 | `netpol.yml` | the chart's API NetworkPolicy blocks an unlisted port and destination and allows DNS, the Kubernetes API and a connector port (passed on one run) | kind with Calico v3.29.3 |
@@ -275,6 +275,11 @@ kube-triage/
 - **The Helm chart** is covered by static tests (read-only RBAC, every referenced value exists, balanced
   template blocks, secure defaults). `helm lint`, `helm template` and the image builds run in CI; they
   have not been run on a developer machine.
+- **The default PromQL checks** for memory near its limit and CPU throttling are evaluated by the real
+  PromQL engine (`promtool`) on synthetic multi-container series: each container is compared with its own
+  limit or CFS periods, and the pod reports its worst one. The test runs when `PROMTOOL` is set, as the
+  `promql` job in `live.yml` does (run locally with promtool 2.45.3). Synthetic series, not scraped from
+  a cluster.
 - **Verified against a live kind cluster and Prometheus, in CI:** the `demo` job creates a kind
   cluster with Prometheus, kube-state-metrics and three deliberately broken apps, runs the built CLI,
   and asserts that the OOM, bad-image and failing-probe causes are found, each citing evidence about

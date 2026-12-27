@@ -44,6 +44,30 @@ jobs:
         if: failure()
         run: docker logs loki | tail -50
 
+  promql:
+    # Evaluates the default Prometheus checks with the real PromQL engine (promtool) on synthetic series.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Take promtool from the pinned Prometheus image
+        run: |
+          id=$(docker create prom/prometheus:v3.5.0@sha256:63805ebb8d2b3920190daf1cb14a60871b16fd38bed42b857a3182bc621f4996)
+          docker cp "$id:/bin/promtool" "$RUNNER_TEMP/promtool"
+          docker rm "$id"
+      - name: Default checks against the real PromQL engine
+        run: PROMTOOL="$RUNNER_TEMP/promtool" pnpm exec vitest run packages/connectors/test/promql.test.ts
+
   otel-collector:
     # Sends spans from the built CLI to a real OpenTelemetry Collector (file exporter) and reads
     # them back. The CLI is pointed at a local fake Loki, so no cluster is needed.

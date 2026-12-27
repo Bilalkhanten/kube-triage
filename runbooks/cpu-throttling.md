@@ -11,8 +11,8 @@ The container is hitting its CPU limit, which adds latency without any crash.
 The throttling ratio over time:
 
 ```promql
-sum by (pod) (rate(container_cpu_cfs_throttled_periods_total{namespace="<namespace>"}[5m]))
-  / sum by (pod) (rate(container_cpu_cfs_periods_total{namespace="<namespace>"}[5m]))
+sum by (pod, container) (rate(container_cpu_cfs_throttled_periods_total{namespace="<namespace>",container!="",container!="POD"}[5m]))
+  / sum by (pod, container) (rate(container_cpu_cfs_periods_total{namespace="<namespace>",container!="",container!="POD"}[5m]))
 ```
 
 ## Check

@@ -268,5 +268,16 @@ test in CI does that.
   or CI run through the CLI or API against a real OpenAI-compatible endpoint returns at least one cited
   statement, and the README records the provider, model and date. A scheduled run without a key must not
   attempt it.
+- [x] **17. Keep every rollout step.** Kubernetes events were identified by object and reason only, so a
+  Deployment's scale-up, scale-down and rollback (all `ScalingReplicaSet`) collapsed into the newest one.
+  When that came after the first failure, the recent-change hypothesis was lost. Scaling events are now
+  identified by their message too; a connector test runs a bad rollout and rollback through `investigate`.
+- [ ] **18. Time repeated warnings from when they started.** An aggregated Kubernetes warning (`count`
+  above 1) is placed at its `lastTimestamp`, so a crash loop that began just after a rollout but is still
+  repeating looks like it started when the investigation ran, and recent-change can be missed. *Done
+  when:* a warning event whose `firstTimestamp` is inside the window is observed at that time (one that
+  began before the window is not placed outside it), its summary still says how often it repeated, and a
+  test shows the rollout being correlated with a long-running failure. Check whether pod container states,
+  which also carry only the latest termination, need the same treatment.
 - [ ] **15. Actions with approval.** Any mutating action requires an explicit approval step and an
   audit-log entry first. Not to be started until a human has reviewed the MCP permissions model (item 8, done) and the API hardening (item 12, done).

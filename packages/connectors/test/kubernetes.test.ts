@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { InvestigationScope } from "@kube-triage/core";
+import { investigate, type InvestigationScope } from "@kube-triage/core";
 import { KubernetesConnector, type KubeReader } from "../src/index.js";
 import { expectConnectorContract } from "./contract.js";
 
@@ -132,6 +132,24 @@ describe("KubernetesConnector", () => {
     expect(events.find((e) => e.summary.includes("FailedScheduling"))?.tags).toEqual(["unschedulable"]);
     // Rollouts are tagged so they can be correlated with the problems that follow.
     expect(events.find((e) => e.summary.includes("ScalingReplicaSet"))?.tags).toEqual(["rollout"]);
+  });
+
+  it("keeps each rollout step, so a later one cannot hide the change that came before the problem", async () => {
+    const scaledStep = (message: string, at: string) => ({ type: "Normal", reason: "ScalingReplicaSet", message, lastTimestamp: at, involvedObject: { kind: "Deployment", name: "checkout" } });
+    // A bad rollout and its rollback: the Deployment reports every step under the same reason.
+    const steps = [
+      scaledStep("Scaled up replica set checkout-9f to 1 from 0", "2026-01-01T10:05:00Z"),
+      scaledStep("Scaled down replica set checkout-9f to 0 from 1", "2026-01-01T10:25:00Z"),
+    ];
+    const failure = { type: "Warning", reason: "BackOff", message: "Back-off restarting failed container", lastTimestamp: "2026-01-01T10:07:00Z", involvedObject: { kind: "Pod", name: "checkout-9f-x" } };
+    const connector = new KubernetesConnector({ reader: reader({ listPods: async () => [], listEvents: async () => [...steps, failure] }) });
+
+    const timeline = await investigate(scope, [connector]);
+
+    const rollouts = timeline.entries.filter((e) => e.tags.includes("rollout"));
+    expect(rollouts.map((e) => e.observedAt)).toEqual(["2026-01-01T10:05:00.000Z", "2026-01-01T10:25:00.000Z"]);
+    const change = timeline.hypotheses.find((h) => h.id === "recent-change");
+    expect(change?.evidenceIds[0]).toBe(rollouts[0]?.id);
   });
 
   it("does not require a service filter", async () => {

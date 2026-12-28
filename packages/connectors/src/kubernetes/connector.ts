@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { redactSecrets, redactValue, type CollectOptions, type Connector, type Evidence, type InvestigationScope, type Severity } from "@kube-triage/core";
 import { looksLikeError, logPatternEvidence, type LogEntry } from "../logs.js";
 import { isServiceName } from "../service.js";
@@ -465,6 +466,17 @@ function eventTags(e: KubeEvent): string[] {
   return tags;
 }
 
+/**
+ * Repeats of one reason on one object are one fact, except for scaling: a rollout, its scale-downs
+ * and a rollback all share the reason, and only the message tells them apart. Folding them together
+ * would leave only the newest, which can come after the problem an earlier one caused.
+ */
+function eventId(kind: string, name: string, reason: string, message: string | undefined): string {
+  const id = `kubernetes:event:${kind}:${name}:${reason}`;
+  if (reason !== "ScalingReplicaSet" || !message) return id;
+  return `${id}:${createHash("sha1").update(message).digest("hex").slice(0, 10)}`;
+}
+
 function eventEvidence(e: KubeEvent, scope: InvestigationScope): Evidence[] {
   const time = eventTime(e);
   const objectName = e.involvedObject.name;
@@ -478,7 +490,7 @@ function eventEvidence(e: KubeEvent, scope: InvestigationScope): Evidence[] {
   const times = e.count && e.count > 1 ? ` (x${e.count})` : "";
   return [
     {
-      id: `kubernetes:event:${e.involvedObject.kind ?? "Object"}:${objectName}:${e.reason}`,
+      id: eventId(e.involvedObject.kind ?? "Object", objectName, e.reason, e.message),
       source: "kubernetes",
       kind: "k8s.event",
       observedAt: time.toISOString(),

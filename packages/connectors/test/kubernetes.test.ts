@@ -152,6 +152,70 @@ describe("KubernetesConnector", () => {
     expect(change?.evidenceIds[0]).toBe(rollouts[0]?.id);
   });
 
+  describe("repeated warnings", () => {
+    const rollout = { type: "Normal", reason: "ScalingReplicaSet", message: "Scaled up replica set checkout-9f to 1 from 0", lastTimestamp: "2026-01-01T10:30:00Z", involvedObject: { kind: "Deployment", name: "checkout" } };
+    const backOff = (over: Record<string, unknown>) => ({
+      type: "Warning",
+      reason: "BackOff",
+      message: "Back-off restarting failed container",
+      involvedObject: { kind: "Pod", name: "checkout-9f-x" },
+      ...over,
+    });
+    const run = (events: unknown[]) =>
+      investigate(scope, [new KubernetesConnector({ reader: reader({ listPods: async () => [], listEvents: async () => events }) })]);
+    const warningsIn = (timeline: Awaited<ReturnType<typeof run>>) => timeline.entries.filter((e) => e.severity === "warning");
+
+    it("places a warning where it started, so the rollout before a long-running failure is found", async () => {
+      // Still repeating 25 minutes later, too long after the rollout to correlate with its latest time.
+      const timeline = await run([rollout, backOff({ count: 40, firstTimestamp: "2026-01-01T10:32:00Z", lastTimestamp: "2026-01-01T10:59:00Z" })]);
+
+      const [warning] = warningsIn(timeline);
+      expect(warning?.observedAt).toBe("2026-01-01T10:32:00.000Z");
+      expect(warning?.summary).toContain("(x40 from 2026-01-01T10:32:00.000Z to 2026-01-01T10:59:00.000Z)");
+      expect(timeline.hypotheses.find((h) => h.id === "recent-change")?.evidenceIds).toContain(warning?.id);
+    });
+
+    it("places a warning that began before the window at its start and does not blame a later rollout", async () => {
+      const timeline = await run([rollout, backOff({ count: 200, firstTimestamp: "2026-01-01T08:00:00Z", lastTimestamp: "2026-01-01T10:35:00Z" })]);
+
+      const [warning] = warningsIn(timeline);
+      expect(warning?.observedAt).toBe("2026-01-01T10:00:00.000Z");
+      expect(warning?.summary).toContain("x200");
+      expect(warning?.summary).toContain("began before this window");
+      expect(timeline.hypotheses.some((h) => h.id === "recent-change")).toBe(false);
+    });
+
+    it("times newer-style series events the same way", async () => {
+      const series = (lastObservedTime: string) => backOff({ eventTime: "2026-01-01T09:50:00.000000Z", series: { count: 9, lastObservedTime } });
+
+      const [warning] = warningsIn(await run([series("2026-01-01T10:40:00.000000Z")]));
+      expect(warning?.observedAt).toBe("2026-01-01T10:00:00.000Z");
+      expect(warning?.summary).toContain("x9 from 2026-01-01T09:50:00.000Z to 2026-01-01T10:40:00.000Z");
+      // Stopped before the window, so it is not evidence about it.
+      expect(warningsIn(await run([series("2026-01-01T09:55:00.000000Z")]))).toEqual([]);
+    });
+
+    it("keeps the earliest start when several events report the same warning, in either order", async () => {
+      const older = backOff({ count: 3, firstTimestamp: "2026-01-01T10:12:00Z", lastTimestamp: "2026-01-01T10:20:00Z" });
+      const newer = backOff({ lastTimestamp: "2026-01-01T10:45:00Z" });
+      for (const events of [
+        [older, newer],
+        [newer, older],
+      ]) {
+        const found = warningsIn(await run(events));
+        expect(found).toHaveLength(1);
+        expect(found[0]?.observedAt).toBe("2026-01-01T10:12:00.000Z");
+        expect(found[0]?.summary).toContain("x4 from 2026-01-01T10:12:00.000Z to 2026-01-01T10:45:00.000Z");
+        expect(found[0]?.tags).toEqual(["crash-loop"]);
+      }
+    });
+
+    it("keeps a warning whose latest repeat arrived just after the window closed", async () => {
+      const [warning] = warningsIn(await run([backOff({ count: 5, firstTimestamp: "2026-01-01T10:50:00Z", lastTimestamp: "2026-01-01T11:00:02Z" })]));
+      expect(warning?.observedAt).toBe("2026-01-01T10:50:00.000Z");
+    });
+  });
+
   it("does not require a service filter", async () => {
     const evidence = await new KubernetesConnector({ reader: reader() }).collect({ ...scope, service: undefined });
     expect(evidence.some((e) => e.subject.name === "payments-1")).toBe(true);

@@ -272,12 +272,22 @@ test in CI does that.
   Deployment's scale-up, scale-down and rollback (all `ScalingReplicaSet`) collapsed into the newest one.
   When that came after the first failure, the recent-change hypothesis was lost. Scaling events are now
   identified by their message too; a connector test runs a bad rollout and rollback through `investigate`.
-- [ ] **18. Time repeated warnings from when they started.** An aggregated Kubernetes warning (`count`
+- [x] **18. Time repeated warnings from when they started.** An aggregated Kubernetes warning (`count`
   above 1) is placed at its `lastTimestamp`, so a crash loop that began just after a rollout but is still
   repeating looks like it started when the investigation ran, and recent-change can be missed. *Done
   when:* a warning event whose `firstTimestamp` is inside the window is observed at that time (one that
   began before the window is not placed outside it), its summary still says how often it repeated, and a
   test shows the rollout being correlated with a long-running failure. Check whether pod container states,
-  which also carry only the latest termination, need the same treatment.
+  which also carry only the latest termination, need the same treatment. *Result:* warnings (legacy
+  `count` and newer `series` events) are placed at their first occurrence, or at the window's start if
+  they began earlier; events sharing an object and reason are combined so the earliest start survives.
+  Container states do need it, but pod status holds no first termination time: split into 18b.
+  Fixture-tested only, not seen on a live cluster.
+- [ ] **18b. Do not date a long crash loop by its latest restart.** `waiting` and `terminated` container
+  evidence is observed at the latest termination, and `restarts` at the end of the window. Usually an
+  earlier `BackOff` event or `Ready=False` transition gives the start, but without them a rollout that
+  happened during a crash loop can be blamed for it. *Done when:* a test has a pod that started before a
+  rollout, with several restarts and only pod status, and no `recent-change` cause is reported; a pod
+  created by the rollout is still correlated.
 - [ ] **15. Actions with approval.** Any mutating action requires an explicit approval step and an
   audit-log entry first. Not to be started until a human has reviewed the MCP permissions model (item 8, done) and the API hardening (item 12, done).

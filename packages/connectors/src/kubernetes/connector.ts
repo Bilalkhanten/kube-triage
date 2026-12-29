@@ -92,7 +92,7 @@ export class KubernetesConnector implements Connector {
     // Event messages, pod status text and log lines are free-form and can contain secrets.
     return [
       ...pods.flatMap((p) => podEvidence(p, scope)),
-      ...events.flatMap((e) => eventEvidence(e, scope)),
+      ...eventEvidence(events, scope),
       ...pvcs.flatMap((c) => pvcEvidence(c, scope)),
       ...hpas.flatMap((h) => hpaEvidence(h, scope)),
       ...nodeEvidence(nodes, pods, scope),
@@ -477,30 +477,98 @@ function eventId(kind: string, name: string, reason: string, message: string | u
   return `${id}:${createHash("sha1").update(message).digest("hex").slice(0, 10)}`;
 }
 
-function eventEvidence(e: KubeEvent, scope: InvestigationScope): Evidence[] {
+type Occurrences = { first: Date; last: Date; count: number };
+
+/**
+ * When an event happened and how often. An aggregated event counts repeats in `count` or `series`
+ * and keeps both ends; a single one has one time.
+ */
+function occurrences(e: KubeEvent): Occurrences | undefined {
+  const count = e.series?.count ?? e.count ?? 1;
   const time = eventTime(e);
-  const objectName = e.involvedObject.name;
-  if (!time || !objectName || !e.reason) return [];
-  if (time.getTime() < Date.parse(scope.from) || time.getTime() > Date.parse(scope.to)) return [];
-  if (scope.service && !matchesService(objectName, undefined, scope.service)) return [];
+  if (count <= 1) return time && { first: time, last: time, count };
+  const last = e.series?.lastObservedTime ?? e.lastTimestamp ?? time;
+  if (!last) return undefined;
+  return { first: e.firstTimestamp ?? e.eventTime ?? e.metadata?.creationTimestamp ?? last, last, count };
+}
 
-  const isWarning = e.type === "Warning";
-  if (!isWarning && !NOTABLE_NORMAL_REASONS.has(e.reason)) return [];
+/**
+ * Warnings are placed where they started, not where they last repeated: a failure that is still going
+ * on would otherwise look newer than the change that caused it, or than a change that followed it.
+ * One that began before the window is placed at the window's start. Normal events mark changes and
+ * keep their own time.
+ */
+function eventEvidence(events: KubeEvent[], scope: InvestigationScope): Evidence[] {
+  const from = Date.parse(scope.from);
+  const to = Date.parse(scope.to);
+  const normal: Evidence[] = [];
+  // Several events can report one fact (one reason on one object), so their spans are combined here:
+  // the timeline keeps only the newest entry of an id, which would lose the earliest start.
+  const warnings = new Map<string, Occurrences & { latest: KubeEvent; tags: Set<string> }>();
 
-  const times = e.count && e.count > 1 ? ` (x${e.count})` : "";
-  return [
-    {
-      id: eventId(e.involvedObject.kind ?? "Object", objectName, e.reason, e.message),
-      source: "kubernetes",
-      kind: "k8s.event",
-      observedAt: time.toISOString(),
-      severity: isWarning ? "warning" : "info",
-      summary: `${e.involvedObject.kind ?? "Object"} ${objectName}: ${e.reason}${e.message ? ` - ${e.message}` : ""}${times}`,
-      subject: { kind: e.involvedObject.kind ?? "Object", name: objectName, namespace: scope.namespace },
-      tags: eventTags(e),
-      data: { reason: e.reason, type: e.type, count: e.count },
-    },
-  ];
+  for (const e of events) {
+    const objectName = e.involvedObject.name;
+    if (!objectName || !e.reason) continue;
+    if (scope.service && !matchesService(objectName, undefined, scope.service)) continue;
+    const id = eventId(e.involvedObject.kind ?? "Object", objectName, e.reason, e.message);
+
+    if (e.type !== "Warning") {
+      const time = eventTime(e);
+      if (!NOTABLE_NORMAL_REASONS.has(e.reason) || !time || time.getTime() < from || time.getTime() > to) continue;
+      const times = e.count && e.count > 1 ? ` (x${e.count})` : "";
+      normal.push(eventEntry(id, e, scope, { observedAt: time, severity: "info", suffix: times, tags: eventTags(e), data: { count: e.count } }));
+      continue;
+    }
+
+    const seen = occurrences(e);
+    if (!seen || seen.last.getTime() < from || seen.first.getTime() > to) continue;
+    const known = warnings.get(id);
+    if (!known) {
+      warnings.set(id, { ...seen, latest: e, tags: new Set(eventTags(e)) });
+      continue;
+    }
+    if (seen.first < known.first) known.first = seen.first;
+    if (seen.last >= known.last) {
+      known.last = seen.last;
+      known.latest = e;
+    }
+    known.count += seen.count;
+    for (const tag of eventTags(e)) known.tags.add(tag);
+  }
+
+  const aggregated = [...warnings].map(([id, w]) => {
+    const early = w.first.getTime() < from ? ", began before this window" : "";
+    const suffix = w.count > 1 ? ` (x${w.count} from ${w.first.toISOString()} to ${w.last.toISOString()}${early})` : "";
+    return eventEntry(id, w.latest, scope, {
+      observedAt: new Date(Math.max(w.first.getTime(), from)),
+      severity: "warning",
+      suffix,
+      tags: [...w.tags],
+      data: { count: w.count, firstSeen: w.first.toISOString(), lastSeen: w.last.toISOString() },
+    });
+  });
+  return [...normal, ...aggregated];
+}
+
+function eventEntry(
+  id: string,
+  e: KubeEvent,
+  scope: InvestigationScope,
+  shown: { observedAt: Date; severity: Severity; suffix: string; tags: string[]; data: Record<string, unknown> },
+): Evidence {
+  const kind = e.involvedObject.kind ?? "Object";
+  const name = e.involvedObject.name as string;
+  return {
+    id,
+    source: "kubernetes",
+    kind: "k8s.event",
+    observedAt: shown.observedAt.toISOString(),
+    severity: shown.severity,
+    summary: `${kind} ${name}: ${e.reason}${e.message ? ` - ${e.message}` : ""}${shown.suffix}`,
+    subject: { kind, name, namespace: scope.namespace },
+    tags: shown.tags,
+    data: { reason: e.reason, type: e.type, ...shown.data },
+  };
 }
 
 /** Containers whose logs are worth reading: crashing, restarted, or last exited with an error. */

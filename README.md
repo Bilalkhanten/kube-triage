@@ -341,6 +341,10 @@ name. A firing alert is left out only when it names a pod or workload that is no
 | `1` | it could not start: no data source configured, or an option is invalid |
 | `2` | it ran but **every** source failed, so nothing was actually investigated; the report lists why |
 
+A repeated Kubernetes warning is listed at the time it first occurred (at the window's start if that was earlier),
+with its count and latest time. Kubernetes folds repeats into one event, so gaps between them are not visible: an
+occasional warning that started long ago counts as a problem from the start of the window.
+
 A report with no evidence and a failed source or check never says an unqualified "no evidence of a problem",
 because it could not look everywhere.
 Kubernetes is only used when there is somewhere to connect: `--kubeconfig`, `$KUBECONFIG`, `~/.kube/config`, or
@@ -581,7 +585,7 @@ Commits must carry an email that is verified on the GitHub account to count as c
 
 ## Roadmap
 
-See [docs/BACKLOG.md](docs/BACKLOG.md). Releases are set up with changesets and a manual provenance publish workflow ([docs/RELEASING.md](docs/RELEASING.md)); nothing has been published yet and the publish job has never run. The tracing seam for self-observability is in core and the CLI, MCP server and API can export it over OpenTelemetry when an endpoint is set (off by default; CLI spans were received by a real collector on one CI run, the others are tested with an in-memory exporter). The NetworkPolicy has been enforce-checked under Calico on one CI run. The core now has the provider-independent part of an optional LLM summary layer (a `Summarizer` seam, a redacted and capped evidence digest as its only input, and strict citation checks on what comes back); an opt-in OpenAI-compatible adapter is wired into the CLI, the MCP server, the API and the dashboard (tested against a fake HTTP server only, never a real provider). Next: timing repeated Kubernetes warnings from when they started (a long-running failure can currently hide the change before it), a first real-provider check, then actions that need explicit approval and are audit-logged.
+See [docs/BACKLOG.md](docs/BACKLOG.md). Releases are set up with changesets and a manual provenance publish workflow ([docs/RELEASING.md](docs/RELEASING.md)); nothing has been published yet and the publish job has never run. The tracing seam for self-observability is in core and the CLI, MCP server and API can export it over OpenTelemetry when an endpoint is set (off by default; CLI spans were received by a real collector on one CI run, the others are tested with an in-memory exporter). The NetworkPolicy has been enforce-checked under Calico on one CI run. The core now has the provider-independent part of an optional LLM summary layer (a `Summarizer` seam, a redacted and capped evidence digest as its only input, and strict citation checks on what comes back); an opt-in OpenAI-compatible adapter is wired into the CLI, the MCP server, the API and the dashboard (tested against a fake HTTP server only, never a real provider). Repeated Kubernetes warnings are timed from when they started (tested with fixtures only). Next: not dating a long crash loop by its latest restart when only pod status is left, a first real-provider check, then actions that need explicit approval and are audit-logged.
 
 ## License
 

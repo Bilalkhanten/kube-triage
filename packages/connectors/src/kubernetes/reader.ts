@@ -126,6 +126,8 @@ export const EventSchema = z.object({
   eventTime: optTime,
   firstTimestamp: optTime,
   lastTimestamp: optTime,
+  /** How newer-style events count repeats, instead of `count` and `lastTimestamp`. */
+  series: z.object({ count: optNumber, lastObservedTime: optTime }).nullish().transform(nullToUndefined),
   involvedObject: z.object({ kind: optString, name: optString, namespace: optString }),
 });
 export type KubeEvent = z.infer<typeof EventSchema>;

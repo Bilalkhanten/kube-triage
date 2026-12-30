@@ -171,6 +171,21 @@ export function deriveHypotheses(entries: Evidence[]): Hypothesis[] {
   return out.sort((a, b) => key(a) - key(b));
 }
 
+const subjectKey = (e: Evidence) => `${e.subject.namespace ?? ""}/${e.subject.kind}/${e.subject.name}`;
+
+/**
+ * The earliest time any of these problems may have begun. A crash-loop event keeps its first
+ * occurrence, so where there is one for a subject it settles when that subject started failing.
+ */
+function earliestPossibleStart(problems: Evidence[]): number {
+  const dated = new Set(problems.filter((e) => e.kind === "k8s.event" && e.tags.includes("crash-loop")).map(subjectKey));
+  return Math.min(
+    ...problems.map((e) =>
+      Math.min(Date.parse(e.observedAt), e.earliestOnset && !dated.has(subjectKey(e)) ? Date.parse(e.earliestOnset) : Infinity),
+    ),
+  );
+}
+
 const CHANGE_TAGS = ["deploy", "rollout"];
 /** A change only counts as a suspect if the first problem follows it this closely. */
 const CORRELATION_WINDOW_MS = 30 * 60_000;
@@ -178,7 +193,8 @@ const TIGHT_WINDOW_MS = 10 * 60_000;
 
 /**
  * Looks for a deploy or rollout shortly before the first problem. It is correlation, not proof:
- * a change that comes after the first problem is never blamed, and the confidence stays modest
+ * a change that comes after the first problem, or after the earliest time a problem of unknown
+ * start could have begun, is never blamed, and the confidence stays modest
  * unless a recorded deployment and an independent source agree on a tight gap.
  */
 function recentChangeHypothesis(entries: Evidence[]): Hypothesis | undefined {
@@ -190,11 +206,14 @@ function recentChangeHypothesis(entries: Evidence[]): Hypothesis | undefined {
   const firstProblem = problems.reduce((a, b) => (Date.parse(b.observedAt) < Date.parse(a.observedAt) ? b : a));
   const firstProblemMs = Date.parse(firstProblem.observedAt);
 
-  // The change closest before the first problem, within the window.
+  // The change must also come before anything whose start is unknown could have begun.
+  const possibleStartMs = earliestPossibleStart(problems);
+
+  // The change closest before that, and close enough to the first problem seen.
   const suspect = changes
     .filter((c) => {
-      const gap = firstProblemMs - Date.parse(c.observedAt);
-      return gap >= 0 && gap <= CORRELATION_WINDOW_MS;
+      const at = Date.parse(c.observedAt);
+      return at <= possibleStartMs && firstProblemMs - at <= CORRELATION_WINDOW_MS;
     })
     .sort((a, b) => Date.parse(b.observedAt) - Date.parse(a.observedAt))[0];
   if (!suspect) return undefined;

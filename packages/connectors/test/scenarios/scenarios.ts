@@ -153,7 +153,7 @@ export const SCENARIOS: Scenario[] = [
     name: "bad deploy: crash loop begins minutes after a recorded deployment",
     world: {
       deployments: [{ id: 7, sha: "c0ffee1234567890", at: "2026-01-01T10:15:00Z" }],
-      pods: [pod("checkout-abc", { containers: [crashLooping(4, { reason: "Error", exitCode: 1, finishedAt: "2026-01-01T10:19:00Z" })], ready: false })],
+      pods: [pod("checkout-abc", { startTime: "2026-01-01T10:15:05Z", containers: [crashLooping(4, { reason: "Error", exitCode: 1, finishedAt: "2026-01-01T10:19:00Z" })], ready: false })],
       restarts: [["checkout-abc", [["2026-01-01T10:20:00Z", 3]]]],
     },
     top: "recent-change",
@@ -163,7 +163,7 @@ export const SCENARIOS: Scenario[] = [
   {
     name: "rollout alone is only weak suspicion",
     world: {
-      pods: [pod("checkout-abc", { containers: [crashLooping(4, { reason: "Error", exitCode: 1, finishedAt: "2026-01-01T10:19:00Z" })], ready: false })],
+      pods: [pod("checkout-abc", { startTime: "2026-01-01T10:15:05Z", containers: [crashLooping(4, { reason: "Error", exitCode: 1, finishedAt: "2026-01-01T10:19:00Z" })], ready: false })],
       events: [scaled("2026-01-01T10:15:00Z")],
     },
     top: "crash-loop",
@@ -175,6 +175,15 @@ export const SCENARIOS: Scenario[] = [
       deployments: [{ id: 8, sha: "deadbeef12345678", at: "2026-01-01T10:45:00Z" }],
       pods: [pod("checkout-abc", { containers: [crashLooping(4, { reason: "Error", exitCode: 1, finishedAt: "2026-01-01T10:19:00Z" })], ready: false })],
       restarts: [["checkout-abc", [["2026-01-01T10:20:00Z", 3]]]],
+    },
+    top: "crash-loop",
+    excludes: ["recent-change"],
+  },
+  {
+    name: "a crash loop that may predate the deploy is not blamed on it",
+    world: {
+      deployments: [{ id: 10, sha: "abcdef0123456789", at: "2026-01-01T10:15:00Z" }],
+      pods: [pod("checkout-abc", { containers: [crashLooping(40, { reason: "Error", exitCode: 1, finishedAt: "2026-01-01T10:19:00Z" })], ready: false })],
     },
     top: "crash-loop",
     excludes: ["recent-change"],

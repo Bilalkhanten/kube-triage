@@ -283,11 +283,14 @@ test in CI does that.
   they began earlier; events sharing an object and reason are combined so the earliest start survives.
   Container states do need it, but pod status holds no first termination time: split into 18b.
   Fixture-tested only, not seen on a live cluster.
-- [ ] **18b. Do not date a long crash loop by its latest restart.** `waiting` and `terminated` container
+- [x] **18b. Do not date a long crash loop by its latest restart.** `waiting` and `terminated` container
   evidence is observed at the latest termination, and `restarts` at the end of the window. Usually an
   earlier `BackOff` event or `Ready=False` transition gives the start, but without them a rollout that
   happened during a crash loop can be blamed for it. *Done when:* a test has a pod that started before a
   rollout, with several restarts and only pod status, and no `recent-change` cause is reported; a pod
-  created by the rollout is still correlated.
+  created by the rollout is still correlated. *Result:* a container that is failing now with two or more
+  restarts carries `earliestOnset` (the pod's start time), and recent-change only blames a change made
+  before that. A crash-loop `BackOff` event for the pod settles the start instead. Restarts of a
+  recovered container are ignored. Fixture-tested only, not seen on a live cluster.
 - [ ] **15. Actions with approval.** Any mutating action requires an explicit approval step and an
   audit-log entry first. Not to be started until a human has reviewed the MCP permissions model (item 8, done) and the API hardening (item 12, done).

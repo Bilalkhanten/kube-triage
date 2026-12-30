@@ -26,6 +26,11 @@ export const EvidenceSchema = z.object({
   /** Dotted fact type, e.g. "k8s.pod.container-state". */
   kind: z.string().min(1),
   observedAt: z.iso.datetime({ offset: true }),
+  /**
+   * Set when `observedAt` is only the latest of repeated failures: the earliest time the problem
+   * could have begun. A change after this is not known to have come before the problem.
+   */
+  earliestOnset: z.iso.datetime({ offset: true }).optional(),
   severity: SeveritySchema,
   summary: z.string().min(1),
   subject: SubjectSchema,

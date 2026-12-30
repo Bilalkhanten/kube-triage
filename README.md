@@ -561,7 +561,9 @@ server; it has not been run against a real model provider, and a model can still
   safe to embed in PromQL and LogQL; label values are escaped.
 - **Explainable.** Likely causes come from deterministic rules, and each lists the evidence it rests on.
   Confidence rises when independent sources agree. A change is only suspected if it precedes the first
-  problem, and the output says plainly that this is correlation, not proof.
+  problem. A container that keeps restarting may have been failing since its pod started, so unless a back-off
+  event shows otherwise, only a change made before then is suspected. The output says plainly that this is
+  correlation, not proof.
 - **Accountable.** Access to stored incidents is authenticated, role-checked, rate-limited and audited, and the audit
   log can be anchored outside the database.
 - **Partial results beat none.** If one source fails, you still get a timeline plus a note saying

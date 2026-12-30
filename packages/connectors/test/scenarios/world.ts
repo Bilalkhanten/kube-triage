@@ -128,14 +128,14 @@ export async function investigateWorld(world: World): Promise<Timeline> {
 
 export function pod(
   name: string,
-  over: { nodeName?: string; phase?: string; ready?: boolean; /** When it stopped being ready. */ notReadyAt?: string; containers?: unknown[]; conditions?: unknown[] } = {},
+  over: { nodeName?: string; phase?: string; startTime?: string; ready?: boolean; /** When it stopped being ready. */ notReadyAt?: string; containers?: unknown[]; conditions?: unknown[] } = {},
 ) {
   return {
     metadata: { name, namespace: "shop", labels: { app: "checkout" } },
     ...(over.nodeName ? { spec: { nodeName: over.nodeName } } : {}),
     status: {
       phase: over.phase ?? "Running",
-      startTime: "2026-01-01T09:00:00Z",
+      startTime: over.startTime ?? "2026-01-01T09:00:00Z",
       conditions: over.conditions ?? [
         {
           type: "Ready",

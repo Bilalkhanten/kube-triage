@@ -216,6 +216,66 @@ describe("KubernetesConnector", () => {
     });
   });
 
+  describe("a long crash loop seen only in pod status", () => {
+    const rollout = { type: "Normal", reason: "ScalingReplicaSet", message: "Scaled up replica set checkout-9f to 1 from 0", lastTimestamp: "2026-01-01T10:30:00Z", involvedObject: { kind: "Deployment", name: "checkout" } };
+    const failed = (finishedAt: string) => ({ terminated: { reason: "Error", exitCode: 1, finishedAt } });
+    const crashLoop = { name: "app", restartCount: 8, state: { waiting: { reason: "CrashLoopBackOff" } }, lastState: failed("2026-01-01T10:36:00Z") };
+    const crashPod = (startTime: string, container: unknown = crashLoop, ready = "False") => ({
+      metadata: { name: "checkout-9f-x", labels: { app: "checkout" } },
+      status: {
+        phase: "Running",
+        startTime,
+        // It flapped to ready between crashes, so this is not when the trouble began either.
+        conditions: [{ type: "Ready", status: ready, lastTransitionTime: "2026-01-01T10:36:00Z" }],
+        containerStatuses: [container],
+      },
+    });
+    const run = (pod: unknown, events: unknown[] = [rollout]) =>
+      investigate(scope, [new KubernetesConnector({ reader: reader({ listPods: async () => [pod], listEvents: async () => events }) })]);
+    const blamed = async (...args: Parameters<typeof run>) => (await run(...args)).hypotheses.some((h) => h.id === "recent-change");
+
+    it("does not blame a rollout the pod predates", async () => {
+      const timeline = await run(crashPod("2026-01-01T09:00:00Z"));
+      const causes = timeline.hypotheses.map((h) => h.id);
+      expect(causes).toContain("crash-loop");
+      expect(causes).not.toContain("recent-change");
+      expect(timeline.entries.find((e) => e.id.endsWith(":restarts"))?.earliestOnset).toBe("2026-01-01T09:00:00.000Z");
+    });
+
+    it("does not blame it when the pod is caught terminated or running between crashes", async () => {
+      const terminated = { name: "app", restartCount: 8, state: failed("2026-01-01T10:36:00Z"), lastState: failed("2026-01-01T10:34:00Z") };
+      const running = { name: "app", restartCount: 8, state: {}, lastState: failed("2026-01-01T10:36:00Z") };
+      expect(await blamed(crashPod("2026-01-01T09:00:00Z", terminated))).toBe(false);
+      expect(await blamed(crashPod("2026-01-01T09:00:00Z", running))).toBe(false);
+    });
+
+    it("still correlates a pod the rollout created", async () => {
+      expect(await blamed(crashPod("2026-01-01T10:30:02Z"))).toBe(true);
+    });
+
+    it("correlates a new pod with the step that created it, not one later in the same rollout", async () => {
+      const laterStep = { ...rollout, message: "Scaled down replica set checkout-7d to 0 from 1", lastTimestamp: "2026-01-01T10:30:20Z" };
+      const timeline = await run(crashPod("2026-01-01T10:30:02Z"), [rollout, laterStep]);
+      const change = timeline.hypotheses.find((h) => h.id === "recent-change");
+      expect(timeline.entries.find((e) => e.id === change?.evidenceIds[0])?.observedAt).toBe("2026-01-01T10:30:00.000Z");
+    });
+
+    it("trusts a back-off event that shows an older pod began failing after the rollout", async () => {
+      const backOff = { type: "Warning", reason: "BackOff", message: "Back-off restarting failed container", count: 9, firstTimestamp: "2026-01-01T10:32:00Z", lastTimestamp: "2026-01-01T10:40:00Z", involvedObject: { kind: "Pod", name: "checkout-9f-x" } };
+      expect(await blamed(crashPod("2026-01-01T09:00:00Z"), [rollout, backOff])).toBe(true);
+    });
+
+    it("ignores old restarts of a container that has recovered", async () => {
+      const recovered = { name: "app", restartCount: 8, state: {}, lastState: failed("2026-01-01T08:00:00Z") };
+      const timeline = await run(crashPod("2026-01-01T07:00:00Z", recovered, "True"));
+      expect(timeline.entries.some((e) => e.earliestOnset)).toBe(false);
+    });
+
+    it("dates a single restart by its termination", async () => {
+      expect(await blamed(crashPod("2026-01-01T09:00:00Z", { ...crashLoop, restartCount: 1 }))).toBe(true);
+    });
+  });
+
   it("does not require a service filter", async () => {
     const evidence = await new KubernetesConnector({ reader: reader() }).collect({ ...scope, service: undefined });
     expect(evidence.some((e) => e.subject.name === "payments-1")).toBe(true);

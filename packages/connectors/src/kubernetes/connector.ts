@@ -23,6 +23,8 @@ const NOTABLE_NORMAL_REASONS = new Set([
 ]);
 
 const RESTART_THRESHOLD = 3;
+/** From this many restarts, the latest termination shown in pod status is not the first failure. */
+const UNKNOWN_ONSET_RESTARTS = 2;
 
 export interface KubernetesConnectorOptions {
   reader: KubeReader;
@@ -255,6 +257,7 @@ function podEvidence(pod: Pod, scope: InvestigationScope): Evidence[] {
     const waiting = cs.state?.waiting;
     const waitingRule = waiting?.reason ? WAITING_REASONS[waiting.reason] : undefined;
     const lastTerminated = cs.lastState?.terminated ?? cs.state?.terminated;
+    const onset = unknownOnset(pod, cs, scope);
 
     if (waiting?.reason && waitingRule) {
       out.push({
@@ -262,6 +265,7 @@ function podEvidence(pod: Pod, scope: InvestigationScope): Evidence[] {
         source: "kubernetes",
         kind: "k8s.pod.container-state",
         observedAt: (lastTerminated?.finishedAt ?? fallbackTime).toISOString(),
+        ...onset,
         severity: waitingRule.severity,
         summary: `Container ${cs.name} in ${name} is ${waiting.reason}${waiting.message ? `: ${waiting.message}` : ""}`,
         subject,
@@ -286,6 +290,7 @@ function podEvidence(pod: Pod, scope: InvestigationScope): Evidence[] {
           source: "kubernetes",
           kind: "k8s.pod.container-terminated",
           observedAt: (t.finishedAt ?? fallbackTime).toISOString(),
+          ...onset,
           severity: "critical",
           summary: `Container ${cs.name} in ${name} was OOMKilled (exit code ${t.exitCode ?? "unknown"})`,
           subject,
@@ -298,6 +303,7 @@ function podEvidence(pod: Pod, scope: InvestigationScope): Evidence[] {
           source: "kubernetes",
           kind: "k8s.pod.container-terminated",
           observedAt: (t.finishedAt ?? fallbackTime).toISOString(),
+          ...onset,
           severity: "warning",
           summary: `Container ${cs.name} in ${name} exited with code ${t.exitCode}${t.reason ? ` (${t.reason})` : ""}`,
           subject,
@@ -313,6 +319,7 @@ function podEvidence(pod: Pod, scope: InvestigationScope): Evidence[] {
         source: "kubernetes",
         kind: "k8s.pod.restarts",
         observedAt: new Date(scope.to).toISOString(),
+        ...onset,
         severity: "warning",
         summary: `Container ${cs.name} in ${name} has restarted ${cs.restartCount} times`,
         subject,
@@ -351,6 +358,29 @@ function podEvidence(pod: Pod, scope: InvestigationScope): Evidence[] {
     }
   }
   return out;
+}
+
+/**
+ * Pod status keeps only the latest termination. For a container that is failing now and has
+ * restarted repeatedly, the failures may go back as far as the pod itself. Old restarts of a
+ * container that has since recovered say nothing about the present, so they are left alone.
+ */
+function unknownOnset(
+  pod: Pod,
+  cs: NonNullable<NonNullable<Pod["status"]>["containerStatuses"]>[number],
+  scope: InvestigationScope,
+): { earliestOnset?: string } {
+  const startTime = pod.status?.startTime;
+  if (!startTime || cs.restartCount < UNKNOWN_ONSET_RESTARTS) return {};
+  const current = cs.state?.terminated;
+  const last = cs.lastState?.terminated;
+  const notReady = pod.status?.conditions?.some((c) => c.type === "Ready" && c.status === "False");
+  const failing =
+    cs.state?.waiting?.reason === "CrashLoopBackOff" ||
+    (current !== undefined && (current.exitCode ?? 0) !== 0) ||
+    // Caught running between two crashes.
+    (notReady === true && (last?.exitCode ?? 0) !== 0 && (last?.finishedAt?.getTime() ?? 0) >= Date.parse(scope.from));
+  return failing ? { earliestOnset: startTime.toISOString() } : {};
 }
 
 /** A claim named like a StatefulSet volume (`data-checkout-0`) belongs to that service too. */

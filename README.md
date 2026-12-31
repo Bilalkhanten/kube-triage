@@ -215,7 +215,7 @@ sequenceDiagram
 kube-triage/
 ├── packages/
 │   ├── core/          evidence, timeline, hypothesis rules, correlation, redaction, plugins, runbooks
-│   ├── connectors/    kubernetes · prometheus · loki · github-deploys (+ scenario suite, 24 cases)
+│   ├── connectors/    kubernetes · prometheus · loki · github-deploys (+ scenario suite, 25 cases)
 │   ├── cli/           `kube-triage investigate`
 │   ├── mcp-server/    MCP over stdio, one read-only tool by default
 │   ├── otel/          optional OpenTelemetry export of tracing spans (off by default)
@@ -260,7 +260,7 @@ kube-triage/
 
 - **Unit and contract tests** (fixtures, fake HTTP servers) cover core, every connector, the CLI
   and the MCP server. Every connector must pass one shared contract.
-- **A scenario suite** runs 24 realistic failures (OOM, bad image, unschedulable, failing probe, bad
+- **A scenario suite** runs 25 realistic failures (OOM, bad image, unschedulable, failing probe, bad
   deploy, a deploy after or long before the failures, sources that are down, and more) through the real
   connectors and the real engine, and checks the top likely cause, what must and must not appear, and
   that every cause cites evidence that exists. It was checked to fail when rules are broken.
@@ -562,7 +562,8 @@ server; it has not been run against a real model provider, and a model can still
 - **Explainable.** Likely causes come from deterministic rules, and each lists the evidence it rests on.
   Confidence rises when independent sources agree. A change is only suspected if it precedes the first
   problem. A container that keeps restarting may have been failing since its pod started, so unless a back-off
-  event shows otherwise, only a change made before then is suspected. The output says plainly that this is
+  event shows otherwise, only a change made before then is suspected. A container that is running and last
+  terminated before the window is shown as history and supports no cause. The output says plainly that this is
   correlation, not proof.
 - **Accountable.** Access to stored incidents is authenticated, role-checked, rate-limited and audited, and the audit
   log can be anchored outside the database.
@@ -587,7 +588,7 @@ Commits must carry an email that is verified on the GitHub account to count as c
 
 ## Roadmap
 
-See [docs/BACKLOG.md](docs/BACKLOG.md). Releases are set up with changesets and a manual provenance publish workflow ([docs/RELEASING.md](docs/RELEASING.md)); nothing has been published yet and the publish job has never run. The tracing seam for self-observability is in core and the CLI, MCP server and API can export it over OpenTelemetry when an endpoint is set (off by default; CLI spans were received by a real collector on one CI run, the others are tested with an in-memory exporter). The NetworkPolicy has been enforce-checked under Calico on one CI run. The core now has the provider-independent part of an optional LLM summary layer (a `Summarizer` seam, a redacted and capped evidence digest as its only input, and strict citation checks on what comes back); an opt-in OpenAI-compatible adapter is wired into the CLI, the MCP server, the API and the dashboard (tested against a fake HTTP server only, never a real provider). Repeated Kubernetes warnings are timed from when they started (tested with fixtures only). Next: not dating a long crash loop by its latest restart when only pod status is left, a first real-provider check, then actions that need explicit approval and are audit-logged.
+See [docs/BACKLOG.md](docs/BACKLOG.md). Releases are set up with changesets and a manual provenance publish workflow ([docs/RELEASING.md](docs/RELEASING.md)); nothing has been published yet and the publish job has never run. The tracing seam for self-observability is in core and the CLI, MCP server and API can export it over OpenTelemetry when an endpoint is set (off by default; CLI spans were received by a real collector on one CI run, the others are tested with an in-memory exporter). The NetworkPolicy has been enforce-checked under Calico on one CI run. The core now has the provider-independent part of an optional LLM summary layer (a `Summarizer` seam, a redacted and capped evidence digest as its only input, and strict citation checks on what comes back); an opt-in OpenAI-compatible adapter is wired into the CLI, the MCP server, the API and the dashboard (tested against a fake HTTP server only, never a real provider). Repeated Kubernetes warnings are timed from when they started (tested with fixtures only). A termination from before the window no longer counts as a present problem (tested with fixtures only). Next: a first real-provider check and a first npm publish (both need the owner), then actions that need explicit approval and are audit-logged.
 
 ## License
 

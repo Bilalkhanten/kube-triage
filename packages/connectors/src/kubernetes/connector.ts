@@ -111,7 +111,7 @@ export class KubernetesConnector implements Connector {
     const out: Evidence[] = [];
     let truncated = false;
 
-    const targets = pods.flatMap((pod) => logTargets(pod).map((t) => ({ pod: pod.metadata.name, ...t }))).slice(0, config.maxPods);
+    const targets = pods.flatMap((pod) => logTargets(pod, scope).map((t) => ({ pod: pod.metadata.name, ...t }))).slice(0, config.maxPods);
     for (const t of targets) {
       let text: string;
       try {
@@ -254,6 +254,11 @@ function podEvidence(pod: Pod, scope: InvestigationScope): Evidence[] {
   const fallbackTime = pod.status?.startTime ?? new Date(scope.to);
 
   for (const cs of pod.status?.containerStatuses ?? []) {
+    if (settledBeforeWindow(cs, scope)) {
+      out.push(...settledEvidence(name, cs, subject));
+      continue;
+    }
+
     const waiting = cs.state?.waiting;
     const waitingRule = waiting?.reason ? WAITING_REASONS[waiting.reason] : undefined;
     const lastTerminated = cs.lastState?.terminated ?? cs.state?.terminated;
@@ -360,6 +365,38 @@ function podEvidence(pod: Pod, scope: InvestigationScope): Evidence[] {
   return out;
 }
 
+type ContainerStatus = NonNullable<NonNullable<Pod["status"]>["containerStatuses"]>[number];
+
+/**
+ * Running now, with its latest termination before the window: nothing has ended it inside the window.
+ * Pod status keeps that termination indefinitely, so it must not read as a present problem.
+ */
+function settledBeforeWindow(cs: ContainerStatus, scope: InvestigationScope): boolean {
+  const ended = cs.lastState?.terminated?.finishedAt;
+  return !cs.state?.waiting && !cs.state?.terminated && ended !== undefined && ended.getTime() < Date.parse(scope.from);
+}
+
+/** History worth showing, but as information only: untagged, so no cause rests on it. */
+function settledEvidence(pod: string, cs: ContainerStatus, subject: Evidence["subject"]): Evidence[] {
+  const last = cs.lastState?.terminated;
+  const failed = last?.reason === "OOMKilled" || (last?.exitCode ?? 0) !== 0;
+  if (!last?.finishedAt || (!failed && cs.restartCount < RESTART_THRESHOLD)) return [];
+  const how = `${last.reason ? `${last.reason}, ` : ""}exit code ${last.exitCode ?? "unknown"}`;
+  return [
+    {
+      id: `kubernetes:pod:${pod}:${cs.name}:earlier-termination`,
+      source: "kubernetes",
+      kind: "k8s.pod.earlier-termination",
+      observedAt: last.finishedAt.toISOString(),
+      severity: "info",
+      summary: `Container ${cs.name} in ${pod} last terminated before this window (${how}) and is running now; restarts in total: ${cs.restartCount}`,
+      subject,
+      tags: [],
+      data: { container: cs.name, reason: last.reason, exitCode: last.exitCode, restartCount: cs.restartCount },
+    },
+  ];
+}
+
 /**
  * Pod status keeps only the latest termination. For a container that is failing now and has
  * restarted repeatedly, the failures may go back as far as the pod itself. Old restarts of a
@@ -367,7 +404,7 @@ function podEvidence(pod: Pod, scope: InvestigationScope): Evidence[] {
  */
 function unknownOnset(
   pod: Pod,
-  cs: NonNullable<NonNullable<Pod["status"]>["containerStatuses"]>[number],
+  cs: ContainerStatus,
   scope: InvestigationScope,
 ): { earliestOnset?: string } {
   const startTime = pod.status?.startTime;
@@ -602,9 +639,15 @@ function eventEntry(
 }
 
 /** Containers whose logs are worth reading: crashing, restarted, or last exited with an error. */
-function logTargets(pod: Pod): Array<{ container: string; previous: boolean }> {
+function logTargets(pod: Pod, scope: InvestigationScope): Array<{ container: string; previous: boolean }> {
   const targets: Array<{ container: string; previous: boolean }> = [];
+  const notReady = pod.status?.conditions?.some((c) => c.type === "Ready" && c.status === "False");
   for (const cs of pod.status?.containerStatuses ?? []) {
+    // The previous instance ended before the window, so only the current one can explain anything.
+    if (settledBeforeWindow(cs, scope)) {
+      if (notReady) targets.push({ container: cs.name, previous: false });
+      continue;
+    }
     const lastExit = cs.lastState?.terminated ?? cs.state?.terminated;
     const failedExit = lastExit !== undefined && (lastExit.exitCode ?? 0) !== 0;
     const crashing = cs.state?.waiting?.reason === "CrashLoopBackOff";

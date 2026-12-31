@@ -292,5 +292,12 @@ test in CI does that.
   restarts carries `earliestOnset` (the pod's start time), and recent-change only blames a change made
   before that. A crash-loop `BackOff` event for the pod settles the start instead. Restarts of a
   recovered container are ignored. Fixture-tested only, not seen on a live cluster.
+- [x] **19. Old terminations are history, not present problems.** Pod status keeps a container's latest
+  termination indefinitely, so one OOM kill or error exit months ago raised `oom-killed` and `crash-loop` in a
+  30 minute window, and, as the earliest "problem", stopped any change from ever being blamed. *Done when:* a
+  running container whose latest termination is before the window supports no cause and does not hide a
+  rollout; one still waiting to restart is still reported. *Result:* it appears as `info`
+  (`k8s.pod.earlier-termination`), takes no pod log slot unless the pod is not ready (then the current
+  instance is read), with connector tests and a scenario. Fixture-tested only, not seen on a live cluster.
 - [ ] **15. Actions with approval.** Any mutating action requires an explicit approval step and an
   audit-log entry first. Not to be started until a human has reviewed the MCP permissions model (item 8, done) and the API hardening (item 12, done).

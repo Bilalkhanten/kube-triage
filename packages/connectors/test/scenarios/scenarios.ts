@@ -198,6 +198,22 @@ export const SCENARIOS: Scenario[] = [
     excludes: ["recent-change"],
   },
   {
+    name: "an OOM kill from weeks ago is not a present problem and does not hide the bad deploy",
+    world: {
+      deployments: [{ id: 11, sha: "abcdef0123456789", at: "2026-01-01T10:15:00Z" }],
+      pods: [
+        pod("checkout-old", {
+          startTime: "2025-11-01T00:00:00Z",
+          containers: [{ name: "app", restartCount: 4, state: {}, lastState: { terminated: { reason: "OOMKilled", exitCode: 137, finishedAt: "2025-12-01T00:00:00Z" } } }],
+        }),
+        pod("checkout-new", { phase: "Pending", startTime: "2026-01-01T10:18:00Z", containers: [{ name: "app", restartCount: 0, state: { waiting: { reason: "ImagePullBackOff" } } }] }),
+      ],
+    },
+    top: "recent-change",
+    includes: ["image-pull-failure"],
+    excludes: ["oom-killed", "crash-loop"],
+  },
+  {
     name: "Prometheus down: still diagnoses from Kubernetes and says what it could not read",
     world: { pods: [oomPod], down: ["prometheus"] },
     top: "oom-killed",

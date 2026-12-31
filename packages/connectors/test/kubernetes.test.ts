@@ -276,6 +276,59 @@ describe("KubernetesConnector", () => {
     });
   });
 
+  describe("a termination from before the window", () => {
+    const window = { ...scope, service: undefined };
+    const running = (name: string, lastState: unknown, restartCount = 1, ready = "True") => ({
+      metadata: { name },
+      status: {
+        phase: "Running",
+        startTime: "2025-10-01T00:00:00Z",
+        conditions: [{ type: "Ready", status: ready, lastTransitionTime: "2026-01-01T10:22:00Z" }],
+        containerStatuses: [{ name: "app", restartCount, state: { running: { startedAt: "2025-11-02T00:00:00Z" } }, lastState }],
+      },
+    });
+    const oom = { terminated: { reason: "OOMKilled", exitCode: 137, finishedAt: "2025-11-02T00:00:00Z" } };
+    const run = (pods: unknown[], events: unknown[] = []) =>
+      investigate(window, [new KubernetesConnector({ reader: reader({ listPods: async () => pods, listEvents: async () => events }) })]);
+
+    it("is shown as history and supports no cause", async () => {
+      const timeline = await run([running("steady", oom, 5)]);
+      expect(timeline.hypotheses).toEqual([]);
+      expect(timeline.entries).toHaveLength(1);
+      expect(timeline.entries[0]).toMatchObject({ kind: "k8s.pod.earlier-termination", severity: "info", tags: [], observedAt: "2025-11-02T00:00:00.000Z" });
+      expect(timeline.entries[0]?.summary).toContain("OOMKilled, exit code 137");
+      expect(timeline.entries[0]?.summary).toContain("restarts in total: 5");
+    });
+
+    it("does not stop a rollout being blamed for a failure that followed it", async () => {
+      const rollout = { type: "Normal", reason: "ScalingReplicaSet", message: "Scaled up replica set new-1 to 1", lastTimestamp: "2026-01-01T10:20:00Z", involvedObject: { kind: "Deployment", name: "new" } };
+      const broken = {
+        metadata: { name: "new-1-x" },
+        status: { phase: "Pending", startTime: "2026-01-01T10:21:00Z", containerStatuses: [{ name: "app", restartCount: 0, state: { waiting: { reason: "ImagePullBackOff" } } }] },
+      };
+      const timeline = await run([running("steady", oom), broken], [rollout]);
+      expect(timeline.hypotheses.map((h) => h.id).sort()).toEqual(["image-pull-failure", "recent-change"]);
+    });
+
+    it("still reports that the pod is not ready now", async () => {
+      const timeline = await run([running("steady", oom, 4, "False")]);
+      expect(timeline.hypotheses.map((h) => h.id)).toEqual(["probe-failure"]);
+    });
+
+    it("says nothing about an old clean exit with few restarts", async () => {
+      const clean = { terminated: { reason: "Completed", exitCode: 0, finishedAt: "2025-11-02T00:00:00Z" } };
+      expect((await run([running("steady", clean)])).entries).toEqual([]);
+    });
+
+    it("keeps reporting a container that is still waiting to restart", async () => {
+      const stuck = running("stuck", oom, 5, "False");
+      stuck.status.containerStatuses[0]!.state = { waiting: { reason: "CrashLoopBackOff" } } as never;
+      const causes = (await run([stuck])).hypotheses.map((h) => h.id);
+      expect(causes).toContain("oom-killed");
+      expect(causes).toContain("crash-loop");
+    });
+  });
+
   it("does not require a service filter", async () => {
     const evidence = await new KubernetesConnector({ reader: reader() }).collect({ ...scope, service: undefined });
     expect(evidence.some((e) => e.subject.name === "payments-1")).toBe(true);

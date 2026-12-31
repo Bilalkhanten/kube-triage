@@ -68,6 +68,20 @@ describe("pod logs", () => {
     expect(logs[0]?.summary).not.toContain("starting up");
   });
 
+  it("skips a container that recovered before the window, and reads its current instance if the pod is not ready", async () => {
+    const recovered = (name: string, ready: string) => ({
+      metadata: { name, namespace: "shop", labels: { app: "checkout" } },
+      status: {
+        phase: "Running",
+        conditions: [{ type: "Ready", status: ready }],
+        containerStatuses: [{ name: "app", restartCount: 3, state: {}, lastState: { terminated: { reason: "Error", exitCode: 1, finishedAt: "2025-12-01T00:00:00Z" } } }],
+      },
+    });
+    const { reader, requests } = readerWith([recovered("checkout-fine", "True"), recovered("checkout-unready", "False")], {});
+    await new KubernetesConnector({ reader, podLogs: {} }).collect(scope);
+    expect(requests.map((r) => [r.pod, r.previous])).toEqual([["checkout-unready", false]]);
+  });
+
   it("never reads logs of healthy pods", async () => {
     const { reader, requests } = readerWith([healthy("checkout-ok"), crashed("checkout-abc")], {});
     await new KubernetesConnector({ reader, podLogs: {} }).collect(scope);

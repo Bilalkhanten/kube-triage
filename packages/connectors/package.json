@@ -14,7 +14,7 @@
   ],
   "dependencies": {
     "@kube-triage/core": "workspace:*",
-    "@kubernetes/client-node": "^2.0.2",
+    "@kubernetes/client-node": "^2.0.3",
     "zod": "^4.6.7"
   },
   "license": "MIT",

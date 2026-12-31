@@ -22,7 +22,7 @@
     "@kube-triage/connectors": "workspace:*",
     "@kube-triage/core": "workspace:*",
     "@kube-triage/otel": "workspace:*",
-    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "zod": "^4.6.7"
   },
   "license": "MIT",

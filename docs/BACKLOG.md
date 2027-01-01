@@ -299,5 +299,12 @@ test in CI does that.
   rollout; one still waiting to restart is still reported. *Result:* it appears as `info`
   (`k8s.pod.earlier-termination`), takes no pod log slot unless the pod is not ready (then the current
   instance is read), with connector tests and a scenario. Fixture-tested only, not seen on a live cluster.
+- [x] **20. Redact the whole of a quoted secret.** A quoted value was read up to the next quote, so an
+  escaped quote inside it (normal in JSON logs) left the rest of the secret in the clear, and a value cut off
+  before its closing quote lost only its first word (`--password` with a cut-off value lost nothing). *Done
+  when:* tests show neither leaks, for assignments, escaped JSON and flags, without slowing large input.
+  *Result:* an escape-aware reading is applied alongside the plain one and everything either finds is redacted;
+  a cut-off value is redacted to the end of its line. A one-off differential fuzz (2,000,000 random inputs)
+  found nothing the old code removed that the new code keeps. Unit-tested only.
 - [ ] **15. Actions with approval.** Any mutating action requires an explicit approval step and an
   audit-log entry first. Not to be started until a human has reviewed the MCP permissions model (item 8, done) and the API hardening (item 12, done).

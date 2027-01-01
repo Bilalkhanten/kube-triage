@@ -28,6 +28,24 @@ describe("redactSecrets", () => {
     ['run --client-secret "two words" now', "two words"],
     ['log: {\\"password\\":\\"hunter2\\"}', "hunter2"],
     ["Authorization: ApiKey abc123def456", "abc123def456"],
+    // A quote inside the secret, escaped, must not end it early.
+    [JSON.stringify({ password: 'ab"cdTAIL', user: "bo" }), "cdTAIL"],
+    [JSON.stringify({ msg: JSON.stringify({ password: 'ab"cdTAIL' }) }), "cdTAIL"],
+    ["password='it\\'sTAIL' x", "sTAIL"],
+    ['--password "ab\\"cdTAIL" x', "cdTAIL"],
+    // Cut off before the closing quote.
+    ['password="correct horse TAIL', "horse TAIL"],
+    ["password='correct horse TAIL\nnext line", "horse TAIL"],
+    ['{"password":"correct horse TAIL', "horse TAIL"],
+    ['log: {\\"password\\":\\"correct horse TAIL', "horse TAIL"],
+    ['--password "correct horse TAIL', "horse TAIL"],
+    // A value ending in a backslash must not hide the assignment that follows it.
+    ['password="abc\\" token="xyzTAIL"', "xyzTAIL"],
+    ["password='abc\\' token='xyzTAIL'", "xyzTAIL"],
+    ["--password 'cut off token:\nTAILxyz", "TAILxyz"],
+    ['--password \\";token=\\"xyzTAIL', "xyzTAIL"],
+    ['token: --password "correct TAIL"', "correct TAIL"],
+    ["token=--password TAILxyz", "TAILxyz"],
   ])("removes the secret from %j", (input, secret) => {
     const out = redactSecrets(input);
     expect(out).not.toContain(secret);
@@ -38,6 +56,20 @@ describe("redactSecrets", () => {
     const out = redactSecrets('msg="password=aaa1 token: bbb2" db.password=ccc3');
     for (const secret of ["aaa1", "bbb2", "ccc3"]) expect(out).not.toContain(secret);
     expect(redactSecrets(out)).toBe(out);
+  });
+
+  it("redacts a value that follows a flag whose own value looks like a key", () => {
+    expect(redactSecrets("--password : token: abcTAIL")).not.toContain("abcTAIL");
+  });
+
+  it("keeps what follows a quoted secret", () => {
+    for (const password of ['ab"cd', "ends in \\"]) {
+      const flat = redactSecrets(JSON.stringify({ password, user: "bo" }));
+      expect(JSON.parse(flat.replace("[REDACTED]", '"x"'))).toEqual({ password: "x", user: "bo" });
+      const nested = redactSecrets(JSON.stringify({ msg: JSON.stringify({ password, user: "bo" }) }));
+      expect(nested).toBe('{"msg":"{\\"password\\":[REDACTED],\\"user\\":\\"bo\\"}"}');
+    }
+    expect(redactSecrets('password="cut off\nready to serve')).toBe("password=[REDACTED]\nready to serve");
   });
 
   // A log line may be tens of kilobytes. These inputs used to take seconds each.
@@ -53,6 +85,20 @@ describe("redactSecrets", () => {
   ])("handles %s without stalling", (_name, input) => {
     const started = performance.now();
     expect(redactSecrets(input)).toBe(input);
+    expect(performance.now() - started).toBeLessThan(1_000);
+  });
+
+  it.each([
+    ["an unclosed quote before many escapes", 'password="' + "\\a".repeat(32_000)],
+    ["an unclosed quote before many backslashes", 'password="' + "\\".repeat(64_000)],
+    ["an unclosed escaped quote before many backslashes", 'password=\\"' + "\\".repeat(64_000)],
+    ["many escaped quotes after an assignment", "password=" + '\\"'.repeat(32_000)],
+    ["many cut-off assignments", 'password="\\a\n'.repeat(6_000)],
+    ["many cut-off escaped assignments", 'password=\\"\\\\a\n'.repeat(5_000)],
+    ["many flags", "--password x ".repeat(5_000)],
+  ])("redacts %s without stalling", (_name, input) => {
+    const started = performance.now();
+    expect(redactSecrets(input)).toContain("[REDACTED]");
     expect(performance.now() - started).toBeLessThan(1_000);
   });
 

@@ -1,5 +1,27 @@
 const REDACTED = "[REDACTED]";
 
+// A quoted secret. The plain reading stops at the next quote.
+const PLAIN_QUOTED = String.raw`"[^"]*"|'[^']*'`;
+// The same for a string that was escaped into another: \\"x\\".
+const ESCAPED_QUOTED = String.raw`\\"[^"]*\\"`;
+
+// The longer reading, tried in this order:
+// 1. With backslash escapes, so that an escaped quote does not end it early. Taken only when what follows
+//    the closing quote looks like the end of a value.
+// 2. As the plain reading.
+// 3. Cut off before the closing quote: the rest of the line.
+// Each repetition starts with a backslash, which the runs between cannot match, so none backtracks badly.
+const END_OF_VALUE = String.raw`(?=$|[\s,;&}\])>|<.:"'])`;
+const FULL_QUOTED = [
+  // The same string escaped once more into another: \"ab\\\"cd\"
+  String.raw`\\"[^"\\]*(?:(?:\\\\(?:\\\\|\\"|[^"\\])|\\[^"\\])[^"\\]*)*\\"${END_OF_VALUE}`,
+  String.raw`"[^"\\]*(?:\\[\s\S][^"\\]*)*"${END_OF_VALUE}`,
+  String.raw`'[^'\\]*(?:\\[\s\S][^'\\]*)*'${END_OF_VALUE}`,
+  ESCAPED_QUOTED,
+  PLAIN_QUOTED,
+  String.raw`(?:\\"|["'])[^\r\n]*`,
+].join("|");
+
 const SENSITIVE_KEY = /(pass(word|wd)?|secret|token|api[-_]?key|authorization|credential|private[-_]?key)/i;
 
 const VALUE_PATTERNS: RegExp[] = [
@@ -26,15 +48,15 @@ const VALUE_PATTERNS: RegExp[] = [
   /(?<=:\/\/)[^\s/:@]*:[^\s/@]+(?:@[^\s/@"'?#,]*)*(?=@)/g,
 ];
 
-// Here the first group is kept and only what follows it is redacted. These match forwards: a lookbehind
+// Here the first group is kept and only what follows it is redacted. This matches forwards: a lookbehind
 // across spaces rescans a long run of them from every position.
-const PREFIXED_PATTERNS: RegExp[] = [
-  // Cookie and Set-Cookie headers. A cookie name cannot hold ":", which also stops it running into the
-  // next "cookie:" of a long line and rescanning the rest each time.
-  /(cookie["']?[ \t]*:[ \t]*["']?)[^\s"';=:,]+=[^\r\n"']*/gi,
-  // Command-line flags such as --password hunter2
-  /((?<![\w-])--(?:[\w-]*-)?(?:password|passwd|secret|token|api-?key)[ \t]+)(?!-)(?:"[^"]*"|'[^']*'|[^\s"';]+)/gi,
-];
+// Cookie and Set-Cookie headers. A cookie name cannot hold ":", which also stops it running into the
+// next "cookie:" of a long line and rescanning the rest each time.
+const COOKIE = /(cookie["']?[ \t]*:[ \t]*["']?)[^\s"';=:,]+=[^\r\n"']*/gi;
+
+// Command-line flags such as --password hunter2
+const flagPattern = (quoted: string) =>
+  new RegExp(String.raw`((?<![\w-])--(?:[\w-]*-)?(?:password|passwd|secret|token|api-?key)[ \t]+)(?!-)(?:${quoted}|[^\s"';]+)`, "gi");
 
 // key=value, key: value, "key":"value" where the key looks sensitive. The key and what follows it are
 // matched separately: one pattern for both rescans a long word from every position, so a single
@@ -42,33 +64,68 @@ const PREFIXED_PATTERNS: RegExp[] = [
 const WORD = /(?<![\w.-])[\w.-]+/g;
 const SENSITIVE_WORD = /pass(?:word|wd)?|secret|token|api[-_]?key|authorization|credential|private[-_]?key/i;
 // The backslashes allow for JSON that was escaped into a string: {\\"password\\":\\"x\\"}.
-const ASSIGNED_VALUE = /(\\?["']?\s*[:=]\s*(?:(?:Bearer|Basic|Token|ApiKey)\s+)?)(\\"[^"]*\\"|"[^"]*"|'[^']*'|[^\s,;&}]+)/iy;
+const assignedPattern = (quoted: string) =>
+  new RegExp(String.raw`(\\?["']?\s*[:=]\s*(?:(?:Bearer|Basic|Token|ApiKey)\s+)?)(${quoted}|[^\s,;&}]+)`, "iy");
+
+// Both readings of a quoted value are applied, and whatever either finds is redacted.
+const READINGS = [
+  { flag: flagPattern(PLAIN_QUOTED), assigned: assignedPattern(`${ESCAPED_QUOTED}|${PLAIN_QUOTED}`) },
+  { flag: flagPattern(FULL_QUOTED), assigned: assignedPattern(FULL_QUOTED) },
+];
 
 export function redactSecrets(input: string): string {
   let out = input;
   for (const pattern of VALUE_PATTERNS) {
     out = out.replace(pattern, REDACTED);
   }
-  for (const pattern of PREFIXED_PATTERNS) {
-    out = out.replace(pattern, `$1${REDACTED}`);
-  }
-  return redactAssignments(out);
+  out = out.replace(COOKIE, `$1${REDACTED}`);
+  return redactNamedValues(out);
 }
 
-function redactAssignments(input: string): string {
+/** Start and end of a value to remove. */
+type Span = [number, number];
+
+/**
+ * Redacts the values of sensitive flags and assignments. Rules collect spans and nothing is replaced
+ * until all have run, so a longer reading can only add to what the plain one finds.
+ */
+function redactNamedValues(input: string): string {
+  const spans: Span[] = [];
+  // Assignments are looked for with the plain flag values masked: in "--password : token: x" the
+  // password flag's value would otherwise be read as the name "token" and hide what follows it.
+  let masked = input;
+  for (const [reading, { flag }] of READINGS.entries()) {
+    for (const match of input.matchAll(flag)) {
+      const start = match.index + (match[1] as string).length;
+      const end = match.index + match[0].length;
+      spans.push([start, end]);
+      if (reading === 0) masked = masked.slice(0, start) + "#".repeat(end - start) + masked.slice(end);
+    }
+  }
+  for (const { assigned } of READINGS) findAssigned(masked, assigned, spans);
+  spans.sort((a, b) => a[0] - b[0]);
+
   let out = "";
   let copied = 0;
+  for (const [start, end] of spans) {
+    // A span that overlaps the one before it only extends it.
+    if (start >= copied) out += input.slice(copied, start) + REDACTED;
+    copied = Math.max(copied, end);
+  }
+  return out + input.slice(copied);
+}
+
+function findAssigned(input: string, pattern: RegExp, spans: Span[]): void {
   const word = new RegExp(WORD);
-  const assigned = new RegExp(ASSIGNED_VALUE);
+  const assigned = new RegExp(pattern);
   for (let match = word.exec(input); match; match = word.exec(input)) {
     if (!SENSITIVE_WORD.test(match[0])) continue;
     assigned.lastIndex = word.lastIndex;
     const value = assigned.exec(input);
     if (!value) continue;
-    out += input.slice(copied, word.lastIndex) + value[1] + REDACTED;
-    copied = word.lastIndex = assigned.lastIndex;
+    spans.push([word.lastIndex + (value[1] as string).length, assigned.lastIndex]);
+    word.lastIndex = assigned.lastIndex;
   }
-  return out + input.slice(copied);
 }
 
 /** Deeply redacts strings; values under sensitive-looking keys are dropped entirely. */

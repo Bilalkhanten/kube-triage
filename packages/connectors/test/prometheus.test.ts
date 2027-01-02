@@ -108,6 +108,21 @@ describe("PrometheusConnector", () => {
     expect(alerts[0]).toMatchObject({ severity: "critical", tags: ["alert-firing"], observedAt: "2026-01-01T10:20:00.000Z" });
   });
 
+  it("keeps notice-level alerts as information, not problems", async () => {
+    const severities = ["critical", "Critical", "warning", "page", undefined, "info", "none", "Informational"];
+    const fetchImpl: typeof fetch = async (input) => {
+      const alerts = severities.map((severity, i) => ({
+        labels: { alertname: `A${i}`, namespace: "shop", ...(severity ? { severity } : {}) },
+        state: "firing",
+        activeAt: "2026-01-01T10:20:00Z",
+      }));
+      const path = new URL(input.toString()).pathname;
+      return new Response(JSON.stringify({ status: "success", data: path === "/api/v1/alerts" ? { alerts } : { resultType: "matrix", result: [] } }));
+    };
+    const evidence = await new PrometheusConnector({ baseUrl: "http://prom", fetch: fetchImpl }).collect(scope);
+    expect(evidence.map((e) => e.severity)).toEqual(["critical", "critical", "warning", "warning", "warning", "info", "info", "info"]);
+  });
+
   it("only ever issues GET requests to allowlisted read endpoints", async () => {
     const { fetchImpl, calls } = fakePrometheus();
     await new PrometheusConnector({ baseUrl: "http://prom", fetch: fetchImpl }).collect(scope);

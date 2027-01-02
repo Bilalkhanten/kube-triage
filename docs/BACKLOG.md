@@ -306,5 +306,9 @@ test in CI does that.
   *Result:* an escape-aware reading is applied alongside the plain one and everything either finds is redacted;
   a cut-off value is redacted to the end of its line. A one-off differential fuzz (2,000,000 random inputs)
   found nothing the old code removed that the new code keeps. Unit-tested only.
+- [x] **21. Notice-level alerts are not problems.** A firing alert with severity `info` or `none` was raised
+  to `warning`. Such alerts often fire for weeks, so one became the "first problem" and no change could be
+  blamed. *Done when:* they are `info`, and a scenario shows an old notice not hiding a bad deployment.
+  *Result:* done, with a connector test over the severity values. Fixture-tested only.
 - [ ] **15. Actions with approval.** Any mutating action requires an explicit approval step and an
   audit-log entry first. Not to be started until a human has reviewed the MCP permissions model (item 8, done) and the API hardening (item 12, done).

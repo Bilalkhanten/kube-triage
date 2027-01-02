@@ -215,7 +215,7 @@ sequenceDiagram
 kube-triage/
 ├── packages/
 │   ├── core/          evidence, timeline, hypothesis rules, correlation, redaction, plugins, runbooks
-│   ├── connectors/    kubernetes · prometheus · loki · github-deploys (+ scenario suite, 25 cases)
+│   ├── connectors/    kubernetes · prometheus · loki · github-deploys (+ scenario suite, 27 cases)
 │   ├── cli/           `kube-triage investigate`
 │   ├── mcp-server/    MCP over stdio, one read-only tool by default
 │   ├── otel/          optional OpenTelemetry export of tracing spans (off by default)
@@ -260,7 +260,7 @@ kube-triage/
 
 - **Unit and contract tests** (fixtures, fake HTTP servers) cover core, every connector, the CLI
   and the MCP server. Every connector must pass one shared contract.
-- **A scenario suite** runs 25 realistic failures (OOM, bad image, unschedulable, failing probe, bad
+- **A scenario suite** runs 27 realistic failures (OOM, bad image, unschedulable, failing probe, bad
   deploy, a deploy after or long before the failures, sources that are down, and more) through the real
   connectors and the real engine, and checks the top likely cause, what must and must not appear, and
   that every cause cites evidence that exists. It was checked to fail when rules are broken.
@@ -334,6 +334,7 @@ kube-triage investigate -n <namespace> [-s <service>] [options]
 With `--service`, Prometheus, Loki and Kubernetes take pods named `<name>` or `<name>-*`, so `api` does
 not take in `apiserver`; Kubernetes also takes pods whose `app` or `app.kubernetes.io/name` label is the
 name. A firing alert is left out only when it names a pod or workload that is not the service's.
+An alert with severity `info` or `none` is shown as information and never counts as a problem.
 
 | Exit | Meaning |
 | --- | --- |

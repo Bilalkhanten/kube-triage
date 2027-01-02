@@ -1,4 +1,4 @@
-import { redactValue, type Connector, type CollectOptions, type Evidence, type InvestigationScope } from "@kube-triage/core";
+import { redactValue, type Connector, type CollectOptions, type Evidence, type InvestigationScope, type Severity } from "@kube-triage/core";
 import { isServiceName } from "../service.js";
 import { defaultChecks, type Check } from "./checks.js";
 import { PrometheusClient, type PrometheusClientOptions, type RangeSeries } from "./client.js";
@@ -48,13 +48,12 @@ export class PrometheusConnector implements Connector {
       .map((a) => {
         const name = a.labels["alertname"] ?? "unknown";
         const subject = a.labels["pod"] ?? a.labels["service"] ?? a.labels["deployment"] ?? scope.namespace;
-        const sev = a.labels["severity"];
         return {
           id: `prometheus:alert:${name}:${subject}`,
           source: this.name,
           kind: "prom.alert",
           observedAt: new Date(a.activeAt ?? scope.to).toISOString(),
-          severity: sev === "critical" ? "critical" : "warning",
+          severity: alertSeverity(a.labels["severity"]),
           summary: `Alert ${name} is firing${a.annotations["summary"] ? `: ${a.annotations["summary"]}` : ""}`,
           subject: { kind: a.labels["pod"] ? "Pod" : "Namespace", name: subject, namespace: scope.namespace },
           tags: ["alert-firing"],
@@ -62,6 +61,20 @@ export class PrometheusConnector implements Connector {
         } satisfies Evidence;
       });
   }
+}
+
+/** Severity values that mark an alert as a notice rather than a problem. */
+const NOTICE_SEVERITIES = new Set(["info", "informational", "none"]);
+
+/**
+ * A notice must stay `info`: such alerts often fire for weeks, and as a warning the oldest one would
+ * count as the first problem and stop any later change from being blamed. An unlabelled or unknown
+ * severity is still a warning.
+ */
+function alertSeverity(label: string | undefined): Severity {
+  const value = label?.toLowerCase() ?? "";
+  if (value === "critical") return "critical";
+  return NOTICE_SEVERITIES.has(value) ? "info" : "warning";
 }
 
 /** Labels that name the pod or workload an alert is about. */

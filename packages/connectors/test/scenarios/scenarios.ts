@@ -214,6 +214,16 @@ export const SCENARIOS: Scenario[] = [
     excludes: ["oom-killed", "crash-loop"],
   },
   {
+    name: "a notice-level alert firing for weeks does not hide the bad deploy",
+    world: {
+      deployments: [{ id: 12, sha: "abcdef0123456789", at: "2026-01-01T10:15:00Z" }],
+      alerts: [{ name: "CPUThrottlingHigh", pod: "checkout-old", at: "2025-12-01T00:00:00Z", severity: "info" }],
+      pods: [pod("checkout-new", { phase: "Pending", startTime: "2026-01-01T10:18:00Z", containers: [{ name: "app", restartCount: 0, state: { waiting: { reason: "ImagePullBackOff" } } }] })],
+    },
+    top: "recent-change",
+    includes: ["image-pull-failure"],
+  },
+  {
     name: "Prometheus down: still diagnoses from Kubernetes and says what it could not read",
     world: { pods: [oomPod], down: ["prometheus"] },
     top: "oom-killed",

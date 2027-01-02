@@ -1,7 +1,7 @@
 import { redactValue, type Connector, type CollectOptions, type Evidence, type InvestigationScope, type Severity } from "@kube-triage/core";
 import { isServiceName } from "../service.js";
 import { defaultChecks, type Check } from "./checks.js";
-import { PrometheusClient, type PrometheusClientOptions, type RangeSeries } from "./client.js";
+import { PrometheusClient, type PromAlert, type PrometheusClientOptions, type RangeSeries } from "./client.js";
 
 export interface PrometheusConnectorOptions extends PrometheusClientOptions {
   /** Replaces the default checks. Use this to add error-rate or latency checks for your services. */
@@ -43,24 +43,76 @@ export class PrometheusConnector implements Connector {
 
   private async collectAlerts(scope: InvestigationScope, signal?: AbortSignal): Promise<Evidence[]> {
     const alerts = await this.client.alerts(signal);
-    return alerts
-      .filter((a) => a.state === "firing" && a.labels["namespace"] === scope.namespace && concernsService(a.labels, scope.service))
-      .map((a) => {
-        const name = a.labels["alertname"] ?? "unknown";
-        const subject = a.labels["pod"] ?? a.labels["service"] ?? a.labels["deployment"] ?? scope.namespace;
-        return {
-          id: `prometheus:alert:${name}:${subject}`,
-          source: this.name,
-          kind: "prom.alert",
-          observedAt: new Date(a.activeAt ?? scope.to).toISOString(),
-          severity: alertSeverity(a.labels["severity"]),
-          summary: `Alert ${name} is firing${a.annotations["summary"] ? `: ${a.annotations["summary"]}` : ""}`,
-          subject: { kind: a.labels["pod"] ? "Pod" : "Namespace", name: subject, namespace: scope.namespace },
-          tags: ["alert-firing"],
-          data: { labels: a.labels, annotations: a.annotations, value: a.value },
-        } satisfies Evidence;
-      });
+    const relevant = alerts.filter(
+      (a) => a.state === "firing" && a.labels["namespace"] === scope.namespace && concernsService(a.labels, scope.service),
+    );
+    return combineAlerts(relevant.map((a) => alertEvidence(a, scope)));
   }
+}
+
+/** Labels naming the object an alert is about, the most telling first. */
+const OBJECT_LABELS = [
+  ["deployment", "Deployment"],
+  ["statefulset", "StatefulSet"],
+  ["daemonset", "DaemonSet"],
+  ["job_name", "Job"],
+  ["horizontalpodautoscaler", "HorizontalPodAutoscaler"],
+  ["persistentvolumeclaim", "PersistentVolumeClaim"],
+  ["pod", "Pod"],
+] as const;
+
+/**
+ * What an alert is about. The `service` label comes last, as it often names the scrape job. The id
+ * keeps every object named: an exporter's own `pod` label next to `deployment` must not be all that
+ * tells two alerts apart, nor two pods of one Deployment be taken for one.
+ */
+function alertSubject(labels: Record<string, string>, namespace: string): { kind: string; name: string; key: string } {
+  const named = OBJECT_LABELS.flatMap(([label, kind]) => (labels[label] ? [{ kind, name: labels[label] }] : []));
+  const first =
+    named[0] ?? (labels["service"] ? { kind: "Service", name: labels["service"] } : { kind: "Namespace", name: namespace });
+  return { ...first, key: named.length > 0 ? named.map((n) => n.name).join("/") : first.name };
+}
+
+function alertEvidence(alert: PromAlert, scope: InvestigationScope): Evidence {
+  const name = alert.labels["alertname"] ?? "unknown";
+  const subject = alertSubject(alert.labels, scope.namespace);
+  return {
+    id: `prometheus:alert:${name}:${subject.key}`,
+    source: "prometheus",
+    kind: "prom.alert",
+    observedAt: new Date(alert.activeAt ?? scope.to).toISOString(),
+    severity: alertSeverity(alert.labels["severity"]),
+    summary: `Alert ${name} is firing${alert.annotations["summary"] ? `: ${alert.annotations["summary"]}` : ""}`,
+    subject: { kind: subject.kind, name: subject.name, namespace: scope.namespace },
+    tags: ["alert-firing"],
+    data: { labels: alert.labels, annotations: alert.annotations, value: alert.value },
+  };
+}
+
+const SEVERITY_ORDER: Record<Severity, number> = { info: 0, warning: 1, critical: 2 };
+
+/**
+ * Series of one alert on one object (per container, or a warning and a critical threshold) are one
+ * fact. It takes the worst severity, and starts when the first series that is a problem did: the
+ * timeline would otherwise keep only the newest, losing both.
+ */
+function combineAlerts(entries: Evidence[]): Evidence[] {
+  const byId = new Map<string, Evidence[]>();
+  for (const e of entries) byId.set(e.id, [...(byId.get(e.id) ?? []), e]);
+  return [...byId.values()].map((group) => {
+    const worstFirst = [...group].sort(
+      (a, b) => SEVERITY_ORDER[b.severity] - SEVERITY_ORDER[a.severity] || Date.parse(a.observedAt) - Date.parse(b.observedAt),
+    );
+    const worst = worstFirst[0] as Evidence;
+    if (group.length === 1) return worst;
+    // A notice's start says nothing about when a warning or critical series of the same alert began.
+    const problems = worst.severity === "info" ? group : group.filter((e) => e.severity !== "info");
+    return {
+      ...worst,
+      observedAt: problems.map((e) => e.observedAt).sort()[0] as string,
+      summary: `${worst.summary} (${group.length} series)`,
+    };
+  });
 }
 
 /** Severity values that mark an alert as a notice rather than a problem. */

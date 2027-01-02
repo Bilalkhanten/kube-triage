@@ -123,6 +123,60 @@ describe("PrometheusConnector", () => {
     expect(evidence.map((e) => e.severity)).toEqual(["critical", "critical", "warning", "warning", "warning", "info", "info", "info"]);
   });
 
+  const collectAlerts = async (alerts: Array<[Record<string, string>, string]>) => {
+    const fetchImpl: typeof fetch = async (input) => {
+      const path = new URL(input.toString()).pathname;
+      const data =
+        path === "/api/v1/alerts"
+          ? {
+              alerts: alerts.map(([labels, activeAt]) => ({
+                labels: { namespace: "shop", ...labels },
+                state: "firing",
+                activeAt,
+              })),
+            }
+          : { resultType: "matrix", result: [] };
+      return new Response(JSON.stringify({ status: "success", data }));
+    };
+    return new PrometheusConnector({ baseUrl: "http://prom", fetch: fetchImpl }).collect({ ...scope, service: undefined });
+  };
+
+  it("names an alert after the object it is about, not the exporter that scraped it", async () => {
+    const exporter = { alertname: "ReplicasMismatch", service: "kube-state-metrics", pod: "ksm-0" };
+    const evidence = await collectAlerts([
+      [{ ...exporter, deployment: "checkout" }, "2026-01-01T10:10:00Z"],
+      [{ ...exporter, deployment: "cart" }, "2026-01-01T10:20:00Z"],
+      [{ alertname: "VolumeFilling", persistentvolumeclaim: "data-db-0", service: "kubelet" }, "2026-01-01T10:20:00Z"],
+      [{ alertname: "SlowRequests", service: "checkout" }, "2026-01-01T10:20:00Z"],
+      [{ alertname: "QuotaNearlyFull" }, "2026-01-01T10:20:00Z"],
+    ]);
+    expect(evidence.map((e) => `${e.subject.kind}/${e.subject.name}`)).toEqual([
+      "Deployment/checkout",
+      "Deployment/cart",
+      "PersistentVolumeClaim/data-db-0",
+      "Service/checkout",
+      "Namespace/shop",
+    ]);
+    expect(new Set(evidence.map((e) => e.id)).size).toBe(5);
+  });
+
+  it("keeps the earliest start and the worst severity of series that are one alert", async () => {
+    const alert = (severity: string, container: string) => ({ alertname: "Filling", pod: "checkout-abc", severity, container });
+    const evidence = await collectAlerts([
+      [alert("info", "proxy"), "2025-12-01T00:00:00Z"],
+      [alert("warning", "app"), "2026-01-01T10:05:00Z"],
+      [alert("critical", "app"), "2026-01-01T10:30:00Z"],
+      [alert("warning", "proxy"), "2026-01-01T10:40:00Z"],
+    ]);
+    expect(evidence).toHaveLength(1);
+    expect(evidence[0]).toMatchObject({
+      id: "prometheus:alert:Filling:checkout-abc",
+      severity: "critical",
+      observedAt: "2026-01-01T10:05:00.000Z",
+      summary: "Alert Filling is firing (4 series)",
+    });
+  });
+
   it("only ever issues GET requests to allowlisted read endpoints", async () => {
     const { fetchImpl, calls } = fakePrometheus();
     await new PrometheusConnector({ baseUrl: "http://prom", fetch: fetchImpl }).collect(scope);

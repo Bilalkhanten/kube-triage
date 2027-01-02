@@ -310,5 +310,16 @@ test in CI does that.
   to `warning`. Such alerts often fire for weeks, so one became the "first problem" and no change could be
   blamed. *Done when:* they are `info`, and a scenario shows an old notice not hiding a bad deployment.
   *Result:* done, with a connector test over the severity values. Fixture-tested only.
+- [x] **22. Keep every firing alert.** A Deployment alert scraped by an exporter took its name from the
+  exporter's `service` label, so alerts about two Deployments shared an id and one was dropped; series that
+  differ only in other labels kept only the newest start, and possibly the lower severity. *Done when:*
+  tests show both objects kept, and one alert's series keeping the earliest start and worst severity.
+  *Result:* the subject comes from the object labels, and same-id series are combined. Fixture-tested only,
+  not checked against real alerting rules or a live Alertmanager or Prometheus.
+- [ ] **23. A long-firing alert about something else hides a rollout.** A `warning` or `critical` alert that
+  started before the window counts as the first problem, whatever it is about, so no change inside the
+  window is blamed. *Done when:* a test shows such an alert on an unrelated object not stopping a rollout
+  being correlated with a pod that failed right after it, while one on the affected workload from before
+  the change still does.
 - [ ] **15. Actions with approval.** Any mutating action requires an explicit approval step and an
   audit-log entry first. Not to be started until a human has reviewed the MCP permissions model (item 8, done) and the API hardening (item 12, done).
